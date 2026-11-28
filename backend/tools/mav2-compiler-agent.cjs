@@ -403,8 +403,7 @@ async function compileJob(job) {
         [
           'compile',
           '--fqbn',
-          job.fqbn ||
-            'esp32:esp32:esp32s3',
+          'esp32:esp32:esp32s3:UploadSpeed=921600,USBMode=hwcdc,CDCOnBoot=cdc,DFUOnBoot=default,UploadMode=default,CPUFreq=240,FlashMode=qio,FlashSize=16M,PartitionScheme=app3M_fat9M_16MB,PSRAM=enabled,LoopCore=1,EventsCore=1,EraseFlash=none',
           '--output-dir',
           outputDir,
           sketchDir

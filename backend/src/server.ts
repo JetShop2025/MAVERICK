@@ -3986,6 +3986,57 @@ app.patch(
 
       let mav2ReportingChanged = false
 
+      const mav2ParkedAliases = [
+        [
+          'mav2LocationParkedSec',
+          'mav2LocationParkedOnSec',
+          'mav2LocationParkedOffSec'
+        ],
+        [
+          'mav2TemperatureParkedSec',
+          'mav2TemperatureParkedOnSec',
+          'mav2TemperatureParkedOffSec'
+        ]
+      ] as const
+
+      for (
+        const [
+          requestField,
+          primaryField,
+          legacyField
+        ] of mav2ParkedAliases
+      ) {
+        if (
+          req.body?.[requestField] ===
+          undefined
+        ) {
+          continue
+        }
+
+        const parsed =
+          Number(
+            req.body[requestField]
+          )
+
+        if (
+          !Number.isInteger(parsed) ||
+          parsed < 30 ||
+          parsed > 86400
+        ) {
+          return res.status(400).json({
+            ok: false,
+            message:
+              'MAV2 reporting intervals must be between 30 seconds and 24 hours'
+          })
+        }
+
+        ;(data as any)[primaryField] =
+          parsed
+        ;(data as any)[legacyField] =
+          parsed
+        mav2ReportingChanged = true
+      }
+
       for (const [field, minValue, maxValue] of mav2ReportingFields) {
         if (req.body?.[field] === undefined) {
           continue
@@ -9490,14 +9541,22 @@ app.post(
             asset.mav2LocationMovingSec,
           temperatureMovingSec:
             asset.mav2TemperatureMovingSec,
+          locationParkedSec:
+            asset.mav2LocationParkedOnSec,
+          temperatureParkedSec:
+            asset.mav2TemperatureParkedOnSec,
+
+          // Legacy keys kept during the fleet transition.
+          // Both ON/OFF receive the same PARKED profile so
+          // older firmware also behaves as MOVING/PARKED only.
           locationParkedReeferOnSec:
             asset.mav2LocationParkedOnSec,
           temperatureParkedReeferOnSec:
             asset.mav2TemperatureParkedOnSec,
           locationParkedReeferOffSec:
-            asset.mav2LocationParkedOffSec,
+            asset.mav2LocationParkedOnSec,
           temperatureParkedReeferOffSec:
-            asset.mav2TemperatureParkedOffSec,
+            asset.mav2TemperatureParkedOnSec,
           movementCheckSec:
             asset.mav2MovementCheckSec,
           temperatureAlertsEnabled:

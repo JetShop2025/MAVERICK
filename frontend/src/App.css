@@ -13348,7 +13348,7 @@ button:disabled {
 }
 .mav2-reporting-guide {
   display: grid;
-  grid-template-columns: repeat(4,minmax(0,1fr));
+  grid-template-columns: repeat(3,minmax(0,1fr));
   gap: 10px;
   margin-bottom: 16px;
 }
@@ -13379,16 +13379,15 @@ button:disabled {
 .mav2-reporting-row {
   display: grid;
   grid-template-columns:
-    minmax(150px,1.2fr)
-    minmax(105px,.85fr)
-    minmax(105px,.85fr)
-    minmax(105px,.85fr)
-    minmax(85px,.65fr)
-    minmax(70px,.5fr)
+    minmax(160px,1.25fr)
+    minmax(125px,.9fr)
+    minmax(125px,.9fr)
+    minmax(95px,.65fr)
+    minmax(80px,.55fr)
     auto;
   gap: 12px;
   align-items: center;
-  min-width: 900px;
+  min-width: 760px;
 }
 .mav2-reporting-head {
   padding: 10px 12px;

@@ -3566,10 +3566,8 @@ function App() {
   ] = useState({
     locationMovingMin: '1',
     temperatureMovingMin: '1',
-    locationParkedOnMin: '30',
-    temperatureParkedOnMin: '5',
-    locationParkedOffMin: '30',
-    temperatureParkedOffMin: '30',
+    locationParkedMin: '30',
+    temperatureParkedMin: '5',
     movementCheckSec: '15'
   })
 
@@ -8473,25 +8471,17 @@ function App() {
           asset.mav2TemperatureMovingSec,
           60
         ),
-      locationParkedOnMin:
+      locationParkedMin:
         toMinutes(
+          asset.mav2LocationParkedSec ??
           asset.mav2LocationParkedOnSec,
           1800
         ),
-      temperatureParkedOnMin:
+      temperatureParkedMin:
         toMinutes(
+          asset.mav2TemperatureParkedSec ??
           asset.mav2TemperatureParkedOnSec,
           300
-        ),
-      locationParkedOffMin:
-        toMinutes(
-          asset.mav2LocationParkedOffSec,
-          1800
-        ),
-      temperatureParkedOffMin:
-        toMinutes(
-          asset.mav2TemperatureParkedOffSec,
-          1800
         ),
       movementCheckSec:
         String(
@@ -8542,20 +8532,12 @@ function App() {
           'Moving temperature'
         ],
         [
-          'locationParkedOnMin',
-          'Parked + reefer ON location'
+          'locationParkedMin',
+          'Parked location'
         ],
         [
-          'temperatureParkedOnMin',
-          'Parked + reefer ON temperature'
-        ],
-        [
-          'locationParkedOffMin',
-          'Parked + reefer OFF location'
-        ],
-        [
-          'temperatureParkedOffMin',
-          'Parked + reefer OFF temperature'
+          'temperatureParkedMin',
+          'Parked temperature'
         ]
       ] as const
 
@@ -8619,14 +8601,10 @@ function App() {
                   values.locationMovingMin * 60,
                 mav2TemperatureMovingSec:
                   values.temperatureMovingMin * 60,
-                mav2LocationParkedOnSec:
-                  values.locationParkedOnMin * 60,
-                mav2TemperatureParkedOnSec:
-                  values.temperatureParkedOnMin * 60,
-                mav2LocationParkedOffSec:
-                  values.locationParkedOffMin * 60,
-                mav2TemperatureParkedOffSec:
-                  values.temperatureParkedOffMin * 60,
+                mav2LocationParkedSec:
+                  values.locationParkedMin * 60,
+                mav2TemperatureParkedSec:
+                  values.temperatureParkedMin * 60,
                 mav2MovementCheckSec:
                   movementCheckSec
               })
@@ -11982,21 +11960,23 @@ function App() {
 
                           <div>
                             <dt>
-                              Power Source
+                              M2 Power Source
                             </dt>
 
                             <dd>
                               {
                                 powerSource === 'UNKNOWN'
                                   ? 'Unavailable'
-                                  : powerSource
+                                  : powerSource === 'REEFER'
+                                    ? 'EXTERNAL'
+                                    : powerSource
                               }
                             </dd>
                           </div>
 
                           <div>
                             <dt>
-                              Reefer Power
+                              External Power
                             </dt>
 
                             <dd>
@@ -16098,21 +16078,23 @@ function App() {
 
                 <article className="page-card monitor-card">
                   <span>
-                    Power Source
+                    M2 Power Source
                   </span>
 
                   <strong>
                     {
                       powerSource === 'UNKNOWN'
                         ? 'Unavailable'
-                        : powerSource
+                        : powerSource === 'REEFER'
+                          ? 'EXTERNAL'
+                          : powerSource
                     }
                   </strong>
                 </article>
 
                 <article className="page-card monitor-card">
                   <span>
-                    Reefer Power
+                    External Power
                   </span>
 
                   <strong>
@@ -16238,21 +16220,23 @@ function App() {
 
                   <div>
                     <dt>
-                      Power source
+                      M2 power source
                     </dt>
 
                     <dd>
                       {
                         powerSource === 'UNKNOWN'
                           ? 'Unavailable'
-                          : powerSource
+                          : powerSource === 'REEFER'
+                            ? 'EXTERNAL'
+                            : powerSource
                       }
                     </dd>
                   </div>
 
                   <div>
                     <dt>
-                      Reefer power
+                      External power
                     </dt>
 
                     <dd>
@@ -17320,25 +17304,14 @@ function App() {
                   <div>
                     <strong>Moving</strong>
                     <span>
-                      Independent GPS and temperature intervals while the trailer is moving.
+                      GPS and temperature intervals while the trailer is moving.
                     </span>
                   </div>
 
                   <div>
-                    <strong>
-                      Parked · Reefer ON
-                    </strong>
+                    <strong>Parked</strong>
                     <span>
-                      Intervals used while parked with external reefer power detected.
-                    </span>
-                  </div>
-
-                  <div>
-                    <strong>
-                      Parked · Reefer OFF
-                    </strong>
-                    <span>
-                      Intervals used while parked without reefer power.
+                      GPS and temperature intervals whenever the trailer is parked.
                     </span>
                   </div>
 
@@ -17356,8 +17329,7 @@ function App() {
                   <div className="mav2-reporting-head">
                     <span>M2</span>
                     <span>Moving</span>
-                    <span>Parked · ON</span>
-                    <span>Parked · OFF</span>
+                    <span>Parked</span>
                     <span>Movement</span>
                     <span>Config</span>
                     <span />
@@ -17413,6 +17385,7 @@ function App() {
                               GPS {
                                 Math.round(
                                   Number(
+                                    asset.mav2LocationParkedSec ??
                                     asset.mav2LocationParkedOnSec ??
                                     1800
                                   ) / 60
@@ -17423,31 +17396,9 @@ function App() {
                               Temp {
                                 Math.round(
                                   Number(
+                                    asset.mav2TemperatureParkedSec ??
                                     asset.mav2TemperatureParkedOnSec ??
                                     300
-                                  ) / 60
-                                )
-                              }m
-                            </small>
-                          </div>
-
-                          <div>
-                            <strong>
-                              GPS {
-                                Math.round(
-                                  Number(
-                                    asset.mav2LocationParkedOffSec ??
-                                    1800
-                                  ) / 60
-                                )
-                              }m
-                            </strong>
-                            <small>
-                              Temp {
-                                Math.round(
-                                  Number(
-                                    asset.mav2TemperatureParkedOffSec ??
-                                    1800
                                   ) / 60
                                 )
                               }m
@@ -18449,9 +18400,9 @@ function App() {
                 </div>
 
                 <div className="rename-help">
-                  <strong>Parked · Reefer Power ON</strong>
+                  <strong>Parked</strong>
                   <span>
-                    GPIO14 reports external reefer power present.
+                    Used whenever the trailer is not moving. External power does not change this profile.
                   </span>
                 </div>
 
@@ -18464,13 +18415,13 @@ function App() {
                       max="1440"
                       step="1"
                       value={
-                        mav2ReportingForm.locationParkedOnMin
+                        mav2ReportingForm.locationParkedMin
                       }
                       onChange={(event) =>
                         setMav2ReportingForm(
                           (current) => ({
                             ...current,
-                            locationParkedOnMin:
+                            locationParkedMin:
                               event.target.value
                           })
                         )
@@ -18486,66 +18437,13 @@ function App() {
                       max="1440"
                       step="1"
                       value={
-                        mav2ReportingForm.temperatureParkedOnMin
+                        mav2ReportingForm.temperatureParkedMin
                       }
                       onChange={(event) =>
                         setMav2ReportingForm(
                           (current) => ({
                             ...current,
-                            temperatureParkedOnMin:
-                              event.target.value
-                          })
-                        )
-                      }
-                    />
-                  </label>
-                </div>
-
-                <div className="rename-help">
-                  <strong>Parked · Reefer Power OFF</strong>
-                  <span>
-                    No external reefer power detected; MAV2 remains on its own battery.
-                  </span>
-                </div>
-
-                <div className="share-load-grid">
-                  <label>
-                    Location (minutes)
-                    <input
-                      type="number"
-                      min="1"
-                      max="1440"
-                      step="1"
-                      value={
-                        mav2ReportingForm.locationParkedOffMin
-                      }
-                      onChange={(event) =>
-                        setMav2ReportingForm(
-                          (current) => ({
-                            ...current,
-                            locationParkedOffMin:
-                              event.target.value
-                          })
-                        )
-                      }
-                    />
-                  </label>
-
-                  <label>
-                    Temperature (minutes)
-                    <input
-                      type="number"
-                      min="1"
-                      max="1440"
-                      step="1"
-                      value={
-                        mav2ReportingForm.temperatureParkedOffMin
-                      }
-                      onChange={(event) =>
-                        setMav2ReportingForm(
-                          (current) => ({
-                            ...current,
-                            temperatureParkedOffMin:
+                            temperatureParkedMin:
                               event.target.value
                           })
                         )

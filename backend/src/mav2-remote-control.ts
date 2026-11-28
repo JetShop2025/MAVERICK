@@ -900,7 +900,15 @@ export function registerMav2RemoteControl(
 
       return res.json({
         ok: true,
-        assets,
+        assets: assets.map(
+          (asset) => ({
+            ...asset,
+            mav2LocationParkedSec:
+              asset.mav2LocationParkedOnSec,
+            mav2TemperatureParkedSec:
+              asset.mav2TemperatureParkedOnSec
+          })
+        ),
         firmwares,
         commands
       })

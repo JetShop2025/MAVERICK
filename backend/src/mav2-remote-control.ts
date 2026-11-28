@@ -1622,7 +1622,31 @@ export function registerMav2RemoteControl(
             }
           })
 
+      let createdCount = 0
+
       for (const asset of assets) {
+        const sameFirmwareInProgress =
+          await prisma.mav2Command.findFirst({
+            where: {
+              assetId: asset.id,
+              firmwareId: firmware.id,
+              type: 'FIRMWARE_UPDATE',
+              status: {
+                in: [
+                  'PENDING',
+                  'INSTALLING'
+                ]
+              }
+            },
+            select: {
+              id: true
+            }
+          })
+
+        if (sameFirmwareInProgress) {
+          continue
+        }
+
         await prisma.mav2Command.updateMany({
           where: {
             assetId:
@@ -1665,12 +1689,14 @@ export function registerMav2RemoteControl(
             } as any
           }
         })
+
+        createdCount++
       }
 
       return res.json({
         ok: true,
         targeted:
-          assets.length
+          createdCount
       })
     }
   )

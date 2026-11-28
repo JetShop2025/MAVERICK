@@ -3611,6 +3611,25 @@ function App() {
   ] = useState<number[]>([])
 
   const [
+    mav2AdminSearch,
+    setMav2AdminSearch
+  ] = useState('')
+
+  const [
+    mav2AdminStatusFilter,
+    setMav2AdminStatusFilter
+  ] = useState<
+    'ALL' | 'ONLINE' | 'OFFLINE'
+  >('ALL')
+
+  const [
+    mav2AdminFirmwareFilter,
+    setMav2AdminFirmwareFilter
+  ] = useState<
+    'ALL' | 'OTA' | 'BOOTSTRAP'
+  >('ALL')
+
+  const [
     mav2FirmwareVersion,
     setMav2FirmwareVersion
   ] = useState('')
@@ -10361,6 +10380,135 @@ function App() {
     }
   }
 
+  const mav2AdminAssets =
+    Array.isArray(
+      mav2AdminData.assets
+    )
+      ? mav2AdminData.assets
+      : []
+
+  const mav2AdminNow =
+    Date.now()
+
+  const mav2AdminIsOnline = (
+    asset: any
+  ) =>
+    Boolean(
+      asset?.mav2LastCheckInAt &&
+      (
+        mav2AdminNow -
+        new Date(
+          asset.mav2LastCheckInAt
+        ).getTime()
+      ) < 120000
+    )
+
+  const mav2AdminFilteredAssets =
+    mav2AdminAssets.filter(
+      (asset: any) => {
+        const query =
+          mav2AdminSearch
+            .trim()
+            .toLowerCase()
+
+        const matchesSearch =
+          !query ||
+          [
+            asset.deviceId,
+            asset.name,
+            asset.groupName,
+            asset.mav2FirmwareVersion
+          ].some(
+            (value) =>
+              String(
+                value ?? ''
+              )
+                .toLowerCase()
+                .includes(query)
+          )
+
+        const online =
+          mav2AdminIsOnline(
+            asset
+          )
+
+        const matchesStatus =
+          mav2AdminStatusFilter ===
+            'ALL' ||
+          (
+            mav2AdminStatusFilter ===
+              'ONLINE'
+              ? online
+              : !online
+          )
+
+        const otaReady =
+          Boolean(
+            asset.mav2FirmwareVersion
+          )
+
+        const matchesFirmware =
+          mav2AdminFirmwareFilter ===
+            'ALL' ||
+          (
+            mav2AdminFirmwareFilter ===
+              'OTA'
+              ? otaReady
+              : !otaReady
+          )
+
+        return (
+          matchesSearch &&
+          matchesStatus &&
+          matchesFirmware
+        )
+      }
+    )
+
+  const mav2AdminSelectedAssets =
+    mav2AdminAssets.filter(
+      (asset: any) =>
+        mav2SelectedAssetIds.includes(
+          asset.id
+        )
+    )
+
+  const mav2AdminPrimaryAsset =
+    mav2AdminSelectedAssets[0] ??
+    null
+
+  const mav2AdminOnlineCount =
+    mav2AdminAssets.filter(
+      (asset: any) =>
+        mav2AdminIsOnline(
+          asset
+        )
+    ).length
+
+  const mav2AdminOtaCount =
+    mav2AdminAssets.filter(
+      (asset: any) =>
+        Boolean(
+          asset.mav2FirmwareVersion
+        )
+    ).length
+
+  const mav2AdminPendingCount =
+    (
+      mav2AdminData.commands ||
+      []
+    ).filter(
+      (command: any) =>
+        [
+          'PENDING',
+          'INSTALLING'
+        ].includes(
+          String(
+            command.status || ''
+          ).toUpperCase()
+        )
+    ).length
+
   const publicSignatureMatch =
     window.location.pathname.match(
       /^\/sign\/([a-f0-9]{64})$/i
@@ -16803,942 +16951,1253 @@ function App() {
         {
           activeView === 'admin' &&
           isMav2Admin && (
-            <section className="workspace-page mav2-admin-page">
-              <div className="page-header">
-                <div>
-                  <span className="page-kicker">
-                    MAV2 Administration
-                  </span>
-                  <h1>
-                    M2 Control Center
-                  </h1>
-                  <p>
-                    Centralized administration for M2 device health, reporting intervals, remote commands and OTA firmware.
-                  </p>
-                </div>
+            <section className="workspace-page mav2-admin-page mav2-admin-dark">
+              <div className="mav2-admin-shell">
+                <aside className="mav2-admin-subnav">
+                  <div className="mav2-admin-subnav-title">
+                    <span className="mav2-admin-subnav-icon">⚙</span>
+                    <strong>Admin</strong>
+                  </div>
 
-                <div className="mav2-admin-header-actions">
                   <button
-                    className="secondary-action"
                     type="button"
-                    onClick={() =>
-                      void loadMav2AdminControl()
+                    className={
+                      mav2AdminSection === 'overview'
+                        ? 'active'
+                        : ''
                     }
-                    disabled={
-                      mav2AdminLoading
+                    onClick={() =>
+                      setMav2AdminSection('overview')
                     }
                   >
-                    {
-                      mav2AdminLoading
-                        ? 'Refreshing...'
-                        : 'Refresh Status'
-                    }
+                    <span>⌁</span>
+                    Fleet Control
                   </button>
 
                   <button
-                    className="primary-action"
                     type="button"
-                    onClick={() =>
-                      void queueMav2Refresh(
-                        [],
-                        true
-                      )
+                    className={
+                      mav2AdminSection === 'reporting'
+                        ? 'active'
+                        : ''
                     }
-                    disabled={
-                      mav2AdminAction ===
-                      'refresh'
+                    onClick={() =>
+                      setMav2AdminSection('reporting')
                     }
                   >
-                    Refresh All M2
+                    <span>▤</span>
+                    Reporting
                   </button>
-                </div>
-              </div>
 
-              <div className="mav2-admin-stats">
-                <div className="mav2-stat-card">
-                  <span>Total M2</span>
-                  <strong>
-                    {(mav2AdminData.assets || []).length}
-                  </strong>
-                  <small>Active MAV2 assets</small>
-                </div>
-
-                <div className="mav2-stat-card">
-                  <span>Online now</span>
-                  <strong>
-                    {
-                      (mav2AdminData.assets || [])
-                        .filter(
-                          (asset: any) =>
-                            asset.mav2LastCheckInAt &&
-                            (
-                              Date.now() -
-                              new Date(
-                                asset.mav2LastCheckInAt
-                              ).getTime()
-                            ) < 120000
-                        ).length
+                  <button
+                    type="button"
+                    className={
+                      mav2AdminSection === 'firmware'
+                        ? 'active'
+                        : ''
                     }
-                  </strong>
-                  <small>Check-in within 2 minutes</small>
-                </div>
-
-                <div className="mav2-stat-card">
-                  <span>OTA enabled</span>
-                  <strong>
-                    {
-                      (mav2AdminData.assets || [])
-                        .filter(
-                          (asset: any) =>
-                            Boolean(
-                              asset.mav2FirmwareVersion
-                            )
-                        ).length
+                    onClick={() =>
+                      setMav2AdminSection('firmware')
                     }
-                  </strong>
-                  <small>Ready for remote firmware</small>
-                </div>
+                  >
+                    <span>⇧</span>
+                    Firmware / OTA
+                  </button>
 
-                <div className="mav2-stat-card">
-                  <span>Pending commands</span>
-                  <strong>
-                    {
-                      (mav2AdminData.commands || [])
-                        .filter(
-                          (command: any) =>
-                            [
-                              'PENDING',
-                              'INSTALLING'
-                            ].includes(
-                              String(
-                                command.status || ''
-                              ).toUpperCase()
-                            )
-                        ).length
+                  <button
+                    type="button"
+                    className={
+                      mav2AdminSection === 'commands'
+                        ? 'active'
+                        : ''
                     }
-                  </strong>
-                  <small>Waiting or installing</small>
-                </div>
-              </div>
+                    onClick={() =>
+                      setMav2AdminSection('commands')
+                    }
+                  >
+                    <span>›_</span>
+                    Device Commands
+                  </button>
 
-              <nav
-                className="mav2-admin-tabs"
-                aria-label="MAV2 administration"
-              >
-                <button
-                  type="button"
-                  className={
-                    mav2AdminSection === 'overview'
-                      ? 'active'
-                      : ''
-                  }
-                  onClick={() =>
-                    setMav2AdminSection('overview')
-                  }
-                >
-                  <strong>Overview</strong>
-                  <small>Fleet health & actions</small>
-                </button>
-
-                <button
-                  type="button"
-                  className={
-                    mav2AdminSection === 'reporting'
-                      ? 'active'
-                      : ''
-                  }
-                  onClick={() =>
-                    setMav2AdminSection('reporting')
-                  }
-                >
-                  <strong>Reporting & Intervals</strong>
-                  <small>GPS, temp & ping timing</small>
-                </button>
-
-                <button
-                  type="button"
-                  className={
-                    mav2AdminSection === 'firmware'
-                      ? 'active'
-                      : ''
-                  }
-                  onClick={() =>
-                    setMav2AdminSection('firmware')
-                  }
-                >
-                  <strong>Firmware / OTA</strong>
-                  <small>Builds & deployments</small>
-                </button>
-
-                <button
-                  type="button"
-                  className={
-                    mav2AdminSection === 'commands'
-                      ? 'active'
-                      : ''
-                  }
-                  onClick={() =>
-                    setMav2AdminSection('commands')
-                  }
-                >
-                  <strong>Commands</strong>
-                  <small>Queue & device history</small>
-                </button>
-              </nav>
-
-              {
-                mav2AdminError && (
-                  <div className="mav2-admin-error">
-                    {mav2AdminError}
+                  <div className="mav2-admin-subnav-footer">
+                    <span>
+                      {mav2AdminOnlineCount} online
+                    </span>
+                    <span>
+                      {mav2AdminOtaCount} OTA ready
+                    </span>
                   </div>
-                )
-              }
+                </aside>
 
-              <div className="mav2-admin-grid">
-                <section
-                  className="page-card mav2-admin-card mav2-fleet-card"
-                  style={{
-                    display:
-                      mav2AdminSection ===
-                      'overview'
-                        ? undefined
-                        : 'none'
-                  }}
-                >
-                  <div className="mav2-admin-card-head">
-                    <div>
-                      <span className="page-kicker">
-                        Devices
-                      </span>
-                      <h2>
-                        MAV2 Fleet
-                      </h2>
+                <div className="mav2-admin-main">
+                  <div className="mav2-admin-breadcrumb">
+                    <span>Admin</span>
+                    <span>›</span>
+                    <strong>MAV2 Fleet Control</strong>
+                  </div>
+
+                  <div className="mav2-admin-hero">
+                    <div className="mav2-admin-hero-title">
+                      <div className="mav2-admin-device-icon">
+                        M2
+                      </div>
+
+                      <div>
+                        <h1>
+                          MAV2 Fleet Control
+                        </h1>
+                        <p>
+                          Manage, configure, and operate your MAVTRACK M2 device fleet.
+                        </p>
+                      </div>
                     </div>
 
-                    <div className="mav2-admin-inline-actions">
-                      <button
-                        className="secondary-action"
-                        type="button"
-                        onClick={() =>
-                          setMav2SelectedAssetIds(
-                            (
-                              mav2AdminData.assets ||
-                              []
-                            )
-                              .filter(
-                                (asset: any) =>
-                                  Boolean(
-                                    asset.mav2FirmwareVersion
-                                  )
-                              )
-                              .map(
-                                (asset: any) =>
-                                  asset.id
-                              )
-                          )
-                        }
-                      >
-                        Select OTA Ready
-                      </button>
+                    <div className="mav2-admin-hero-actions">
+                      <div className="mav2-admin-info-callout">
+                        <span>ⓘ</span>
+                        Reporting settings are centrally managed under <strong>Admin</strong>.
+                      </div>
 
                       <button
-                        className="secondary-action"
+                        className="mav2-dark-button secondary"
                         type="button"
                         onClick={() =>
-                          setMav2SelectedAssetIds(
-                            []
-                          )
+                          void loadMav2AdminControl()
                         }
+                        disabled={mav2AdminLoading}
                       >
-                        Clear
-                      </button>
-
-                      <button
-                        className="primary-action"
-                        type="button"
-                        onClick={() =>
-                          void queueMav2Refresh(
-                            mav2SelectedAssetIds
-                          )
+                        {
+                          mav2AdminLoading
+                            ? 'Refreshing...'
+                            : 'Refresh Status'
                         }
-                        disabled={
-                          mav2SelectedAssetIds.length ===
-                            0 ||
-                          mav2AdminAction ===
-                            'refresh'
-                        }
-                      >
-                        Refresh Selected
                       </button>
                     </div>
                   </div>
 
-                  <div className="mav2-device-list">
-                    {
-                      (
-                        mav2AdminData.assets ||
-                        []
-                      ).map(
-                        (asset: any) => (
-                          <label
-                            className="mav2-device-row"
-                            key={asset.id}
-                          >
-                            <input
-                              type="checkbox"
-                              checked={
-                                mav2SelectedAssetIds.includes(
-                                  asset.id
-                                )
-                              }
-                              onChange={() =>
-                                toggleMav2AdminAsset(
-                                  asset.id
-                                )
-                              }
-                              disabled={
-                                !asset.mav2FirmwareVersion
-                              }
-                            />
-
-                            <div className="mav2-device-main">
-                              <strong>
-                                {
-                                  asset.name ||
-                                  asset.deviceId
-                                }
-                              </strong>
-                              <small>
-                                {asset.deviceId}
-                                {
-                                  asset.groupName
-                                    ? ` · ${asset.groupName}`
-                                    : ''
-                                }
-                              </small>
-                            </div>
-
-                            <div className="mav2-device-meta">
-                              <span>
-                                Firmware:{' '}
-                                <strong>
-                                  {
-                                    asset.mav2FirmwareVersion ||
-                                    'Bootstrap required'
-                                  }
-                                </strong>
-                              </span>
-                              <span>
-                                Check-in:{' '}
-                                {
-                                  asset.mav2LastCheckInAt
-                                    ? formatAge(
-                                        asset.mav2LastCheckInAt
-                                      )
-                                    : 'Never'
-                                }
-                              </span>
-                              <span>
-                                Config v{
-                                  Number(
-                                    asset.mav2ConfigVersion ??
-                                    1
-                                  )
-                                } · Movement {
-                                  Number(
-                                    asset.mav2MovementCheckSec ??
-                                    15
-                                  )
-                                }s · Ping 60s
-                              </span>
-                            </div>
-
-                            <div className="mav2-row-actions">
-                              <button
-                                className="secondary-action"
-                                type="button"
-                                onClick={(event) => {
-                                  event.preventDefault()
-                                  openMav2Reporting(
-                                    asset
-                                  )
-                                }}
-                              >
-                                Configure
-                              </button>
-
-                              <button
-                                className="secondary-action"
-                                type="button"
-                                onClick={(event) => {
-                                  event.preventDefault()
-                                  void queueMav2Refresh(
-                                    [asset.id]
-                                  )
-                                }}
-                                disabled={
-                                  !asset.mav2FirmwareVersion
-                                }
-                              >
-                                {
-                                  asset.mav2FirmwareVersion
-                                    ? 'Refresh Now'
-                                    : 'Bootstrap First'
-                                }
-                              </button>
-                            </div>
-                          </label>
-                        )
-                      )
-                    }
-                  </div>
-                </section>
-
-                <section
-                  className="page-card mav2-admin-card mav2-admin-upload-card"
-                  style={{
-                    display:
-                      mav2AdminSection ===
-                      'firmware'
-                        ? undefined
-                        : 'none'
-                  }}
-                >
-                  <div className="mav2-admin-card-head">
-                    <div>
-                      <span className="page-kicker">
-                        Firmware
-                      </span>
-                      <h2>
-                        Upload Sketch
-                      </h2>
-                    </div>
-                  </div>
-
-                  <div className="mav2-firmware-upload">
-                    <label>
-                      Version
-                      <input
-                        type="text"
-                        placeholder="Example: 5.0.1"
-                        value={
-                          mav2FirmwareVersion
-                        }
-                        onChange={(event) =>
-                          setMav2FirmwareVersion(
-                            event.target.value
-                          )
-                        }
-                      />
-                    </label>
-
-                    <label>
-                      Arduino sketch (.ino)
-                      <input
-                        id="mav2-firmware-file"
-                        type="file"
-                        accept=".ino,text/plain"
-                        onChange={(event) =>
-                          setMav2FirmwareFile(
-                            event.target.files
-                              ?.[0] ||
-                            null
-                          )
-                        }
-                      />
-                    </label>
-
-                    <div className="mav2-admin-help">
-                      The sketch must use the MAVTRACK OTA template and contain the OTA compatibility marker. MAVTRACK compiles it for ESP32-S3 before it can be deployed.
-                    </div>
-
+                  <nav
+                    className="mav2-admin-tabs"
+                    aria-label="MAV2 administration"
+                  >
                     <button
-                      className="primary-action"
                       type="button"
-                      onClick={() =>
-                        void uploadMav2Firmware()
+                      className={
+                        mav2AdminSection === 'overview'
+                          ? 'active'
+                          : ''
                       }
-                      disabled={
-                        mav2AdminAction ===
-                          'upload' ||
-                        !mav2FirmwareFile ||
-                        !mav2FirmwareVersion.trim()
+                      onClick={() =>
+                        setMav2AdminSection('overview')
                       }
                     >
-                      {
-                        mav2AdminAction ===
-                        'upload'
-                          ? 'Uploading...'
-                          : 'Upload & Compile'
-                      }
+                      <span>▦</span>
+                      <strong>Overview</strong>
                     </button>
-                  </div>
-                </section>
-              </div>
 
-              <section
-                className="page-card mav2-admin-card mav2-reporting-admin"
-                style={{
-                  display:
-                    mav2AdminSection ===
-                    'reporting'
-                      ? undefined
-                      : 'none'
-                }}
-              >
-                <div className="mav2-admin-card-head">
-                  <div>
-                    <span className="page-kicker">
-                      Device configuration
-                    </span>
-                    <h2>
-                      Reporting & Ping Intervals
-                    </h2>
-                    <small>
-                      Configure GPS, temperature and movement timing per M2. Remote command ping is currently fixed at 60 seconds.
-                    </small>
-                  </div>
-                </div>
+                    <button
+                      type="button"
+                      className={
+                        mav2AdminSection === 'reporting'
+                          ? 'active'
+                          : ''
+                      }
+                      onClick={() =>
+                        setMav2AdminSection('reporting')
+                      }
+                    >
+                      <span>▥</span>
+                      <strong>Reporting</strong>
+                    </button>
 
-                <div className="mav2-reporting-guide">
-                  <div>
-                    <strong>Moving</strong>
-                    <span>
-                      GPS and temperature intervals while the trailer is moving.
-                    </span>
-                  </div>
+                    <button
+                      type="button"
+                      className={
+                        mav2AdminSection === 'firmware'
+                          ? 'active'
+                          : ''
+                      }
+                      onClick={() =>
+                        setMav2AdminSection('firmware')
+                      }
+                    >
+                      <span>⇧</span>
+                      <strong>OTA</strong>
+                    </button>
 
-                  <div>
-                    <strong>Parked</strong>
-                    <span>
-                      GPS and temperature intervals whenever the trailer is parked.
-                    </span>
-                  </div>
-
-                  <div>
-                    <strong>
-                      Device control
-                    </strong>
-                    <span>
-                      Movement check is configurable. Remote command ping is fixed at 60 seconds.
-                    </span>
-                  </div>
-                </div>
-
-                <div className="mav2-reporting-table">
-                  <div className="mav2-reporting-head">
-                    <span>M2</span>
-                    <span>Moving</span>
-                    <span>Parked</span>
-                    <span>Movement</span>
-                    <span>Config</span>
-                    <span />
-                  </div>
+                    <button
+                      type="button"
+                      className={
+                        mav2AdminSection === 'commands'
+                          ? 'active'
+                          : ''
+                      }
+                      onClick={() =>
+                        setMav2AdminSection('commands')
+                      }
+                    >
+                      <span>›_</span>
+                      <strong>Commands</strong>
+                    </button>
+                  </nav>
 
                   {
-                    (
-                      mav2AdminData.assets ||
-                      []
-                    ).map(
-                      (asset: any) => (
-                        <div
-                          className="mav2-reporting-row"
-                          key={asset.id}
-                        >
-                          <div>
-                            <strong>
-                              {
-                                asset.name ||
-                                asset.deviceId
-                              }
-                            </strong>
-                            <small>
-                              {asset.deviceId}
-                            </small>
-                          </div>
-
-                          <div>
-                            <strong>
-                              GPS {
-                                Math.round(
-                                  Number(
-                                    asset.mav2LocationMovingSec ??
-                                    60
-                                  ) / 60
-                                )
-                              }m
-                            </strong>
-                            <small>
-                              Temp {
-                                Math.round(
-                                  Number(
-                                    asset.mav2TemperatureMovingSec ??
-                                    60
-                                  ) / 60
-                                )
-                              }m
-                            </small>
-                          </div>
-
-                          <div>
-                            <strong>
-                              GPS {
-                                Math.round(
-                                  Number(
-                                    asset.mav2LocationParkedSec ??
-                                    asset.mav2LocationParkedOnSec ??
-                                    1800
-                                  ) / 60
-                                )
-                              }m
-                            </strong>
-                            <small>
-                              Temp {
-                                Math.round(
-                                  Number(
-                                    asset.mav2TemperatureParkedSec ??
-                                    asset.mav2TemperatureParkedOnSec ??
-                                    300
-                                  ) / 60
-                                )
-                              }m
-                            </small>
-                          </div>
-
-                          <div>
-                            <strong>
-                              {
-                                Number(
-                                  asset.mav2MovementCheckSec ??
-                                  15
-                                )
-                              }s
-                            </strong>
-                            <small>
-                              Ping 60s
-                            </small>
-                          </div>
-
-                          <div>
-                            <strong>
-                              v{
-                                Number(
-                                  asset.mav2ConfigVersion ??
-                                  1
-                                )
-                              }
-                            </strong>
-                            <small>
-                              Device config
-                            </small>
-                          </div>
-
-                          <button
-                            className="primary-action"
-                            type="button"
-                            onClick={() =>
-                              openMav2Reporting(
-                                asset
-                              )
-                            }
-                          >
-                            Edit
-                          </button>
-                        </div>
-                      )
+                    mav2AdminError && (
+                      <div className="mav2-admin-error">
+                        {mav2AdminError}
+                      </div>
                     )
                   }
-                </div>
-              </section>
 
-              <section
-                className="page-card mav2-admin-card mav2-firmware-library"
-                style={{
-                  display:
-                    mav2AdminSection ===
-                    'firmware'
-                      ? undefined
-                      : 'none'
-                }}
-              >
-                <div className="mav2-admin-card-head">
-                  <div>
-                    <span className="page-kicker">
-                      OTA Library
-                    </span>
-                    <h2>
-                      Firmware Builds
-                    </h2>
-                  </div>
-
-                  <small>
-                    Deployments are only sent to devices that have already checked in with OTA-enabled firmware.
-                  </small>
-                </div>
-
-                <div className="mav2-firmware-table">
                   {
-                    (
-                      mav2AdminData.firmwares ||
-                      []
-                    ).length > 0
-                      ? (
-                        mav2AdminData.firmwares ||
-                        []
-                      ).map(
-                        (firmware: any) => (
-                          <div
-                            className="mav2-firmware-row"
-                            key={firmware.id}
-                          >
+                    mav2AdminSection === 'overview' && (
+                      <div className="mav2-control-layout">
+                        <section className="mav2-dark-panel mav2-device-panel">
+                          <div className="mav2-dark-panel-head">
                             <div>
-                              <strong>
-                                v{firmware.version}
-                              </strong>
-                              <small>
-                                {firmware.fileName}
-                              </small>
+                              <h2>M2 Devices</h2>
+                              <p>
+                                Monitor status, firmware, battery, temperature, and take device actions.
+                              </p>
                             </div>
 
-                            <span
-                              className={
-                                `mav2-build-status ${String(
-                                  firmware.compileStatus ||
-                                  ''
-                                ).toLowerCase()}`
+                            <span className="mav2-device-count">
+                              {mav2AdminAssets.length} Devices
+                            </span>
+                          </div>
+
+                          <div className="mav2-device-toolbar">
+                            <label className="mav2-admin-search">
+                              <span>⌕</span>
+                              <input
+                                type="search"
+                                placeholder="Search by Device ID, Asset, Group, or Firmware..."
+                                value={mav2AdminSearch}
+                                onChange={(event) =>
+                                  setMav2AdminSearch(
+                                    event.target.value
+                                  )
+                                }
+                              />
+                            </label>
+
+                            <select
+                              value={mav2AdminStatusFilter}
+                              onChange={(event) =>
+                                setMav2AdminStatusFilter(
+                                  event.target.value as
+                                    'ALL' |
+                                    'ONLINE' |
+                                    'OFFLINE'
+                                )
                               }
                             >
-                              {
-                                firmware.compileStatus
+                              <option value="ALL">
+                                Status: All
+                              </option>
+                              <option value="ONLINE">
+                                Status: Online
+                              </option>
+                              <option value="OFFLINE">
+                                Status: Offline
+                              </option>
+                            </select>
+
+                            <select
+                              value={mav2AdminFirmwareFilter}
+                              onChange={(event) =>
+                                setMav2AdminFirmwareFilter(
+                                  event.target.value as
+                                    'ALL' |
+                                    'OTA' |
+                                    'BOOTSTRAP'
+                                )
                               }
+                            >
+                              <option value="ALL">
+                                Firmware: All
+                              </option>
+                              <option value="OTA">
+                                OTA Ready
+                              </option>
+                              <option value="BOOTSTRAP">
+                                Bootstrap Required
+                              </option>
+                            </select>
+                          </div>
+
+                          <div className="mav2-fleet-table">
+                            <div className="mav2-fleet-table-head">
+                              <span>
+                                <input
+                                  type="checkbox"
+                                  aria-label="Select all OTA-ready M2 devices"
+                                  checked={
+                                    mav2AdminFilteredAssets.length > 0 &&
+                                    mav2AdminFilteredAssets
+                                      .filter(
+                                        (asset: any) =>
+                                          Boolean(
+                                            asset.mav2FirmwareVersion
+                                          )
+                                      )
+                                      .every(
+                                        (asset: any) =>
+                                          mav2SelectedAssetIds.includes(
+                                            asset.id
+                                          )
+                                      )
+                                  }
+                                  onChange={(event) => {
+                                    const visibleReady =
+                                      mav2AdminFilteredAssets
+                                        .filter(
+                                          (asset: any) =>
+                                            Boolean(
+                                              asset.mav2FirmwareVersion
+                                            )
+                                        )
+                                        .map(
+                                          (asset: any) =>
+                                            asset.id
+                                        )
+
+                                    if (
+                                      event.target.checked
+                                    ) {
+                                      setMav2SelectedAssetIds(
+                                        Array.from(
+                                          new Set([
+                                            ...mav2SelectedAssetIds,
+                                            ...visibleReady
+                                          ])
+                                        )
+                                      )
+                                    } else {
+                                      setMav2SelectedAssetIds(
+                                        mav2SelectedAssetIds.filter(
+                                          (id) =>
+                                            !visibleReady.includes(id)
+                                        )
+                                      )
+                                    }
+                                  }}
+                                />
+                              </span>
+                              <span>Device ID</span>
+                              <span>Status</span>
+                              <span>Selected Asset</span>
+                              <span>Firmware</span>
+                              <span>Battery</span>
+                              <span>Temp</span>
+                              <span>Last Check-in</span>
+                            </div>
+
+                            <div className="mav2-fleet-table-body">
+                              {
+                                mav2AdminFilteredAssets.length > 0
+                                  ? mav2AdminFilteredAssets.map(
+                                      (asset: any) => {
+                                        const online =
+                                          mav2AdminIsOnline(
+                                            asset
+                                          )
+
+                                        const telemetry =
+                                          asset.latestTelemetry
+
+                                        const tempF =
+                                          telemetry?.temperature != null
+                                            ? (
+                                                Number(
+                                                  telemetry.temperature
+                                                ) *
+                                                  9 /
+                                                  5 +
+                                                32
+                                              )
+                                            : null
+
+                                        return (
+                                          <div
+                                            className={
+                                              `mav2-fleet-row ${
+                                                mav2SelectedAssetIds.includes(
+                                                  asset.id
+                                                )
+                                                  ? 'selected'
+                                                  : ''
+                                              }`
+                                            }
+                                            key={asset.id}
+                                          >
+                                            <span>
+                                              <input
+                                                type="checkbox"
+                                                checked={
+                                                  mav2SelectedAssetIds.includes(
+                                                    asset.id
+                                                  )
+                                                }
+                                                onChange={() =>
+                                                  toggleMav2AdminAsset(
+                                                    asset.id
+                                                  )
+                                                }
+                                                disabled={
+                                                  !asset.mav2FirmwareVersion
+                                                }
+                                              />
+                                            </span>
+
+                                            <span className="device-id">
+                                              <strong>
+                                                {asset.deviceId}
+                                              </strong>
+                                              <small>
+                                                {
+                                                  asset.groupName ||
+                                                  'MAV2'
+                                                }
+                                              </small>
+                                            </span>
+
+                                            <span>
+                                              <em
+                                                className={
+                                                  `mav2-online-pill ${
+                                                    online
+                                                      ? 'online'
+                                                      : 'offline'
+                                                  }`
+                                                }
+                                              >
+                                                <i />
+                                                {
+                                                  online
+                                                    ? 'Online'
+                                                    : 'Offline'
+                                                }
+                                              </em>
+                                            </span>
+
+                                            <span className="asset-name">
+                                              {
+                                                asset.name ||
+                                                'Unassigned'
+                                              }
+                                            </span>
+
+                                            <span>
+                                              {
+                                                asset.mav2FirmwareVersion
+                                                  ? `v${asset.mav2FirmwareVersion}`
+                                                  : 'Bootstrap'
+                                              }
+                                            </span>
+
+                                            <span className="mav2-table-metric">
+                                              {
+                                                telemetry?.batteryPercent != null
+                                                  ? `${telemetry.batteryPercent}%`
+                                                  : '—'
+                                              }
+                                              {
+                                                telemetry?.batteryVoltage != null && (
+                                                  <small>
+                                                    {Number(
+                                                      telemetry.batteryVoltage
+                                                    ).toFixed(2)} V
+                                                  </small>
+                                                )
+                                              }
+                                            </span>
+
+                                            <span className="mav2-table-metric temp">
+                                              {
+                                                tempF != null &&
+                                                Number.isFinite(tempF)
+                                                  ? `${tempF.toFixed(1)}°F`
+                                                  : '—'
+                                              }
+                                            </span>
+
+                                            <span className="mav2-table-metric">
+                                              {
+                                                asset.mav2LastCheckInAt
+                                                  ? formatAge(
+                                                      asset.mav2LastCheckInAt
+                                                    )
+                                                  : 'Never'
+                                              }
+                                              <small>
+                                                {
+                                                  asset.latestTelemetry?.movementStatus ||
+                                                  ''
+                                                }
+                                              </small>
+                                            </span>
+                                          </div>
+                                        )
+                                      }
+                                    )
+                                  : (
+                                    <div className="mav2-admin-empty dark">
+                                      No M2 devices match the current filters.
+                                    </div>
+                                  )
+                              }
+                            </div>
+                          </div>
+
+                          <div className="mav2-table-footer">
+                            <span>
+                              Showing {mav2AdminFilteredAssets.length} of {mav2AdminAssets.length} devices
                             </span>
 
-                            <div className="mav2-firmware-size">
-                              {
-                                firmware.binarySize
-                                  ? `${Math.round(
-                                      firmware.binarySize /
-                                      1024
-                                    )} KB`
-                                  : '--'
+                            <span>
+                              {mav2AdminOnlineCount} online · {mav2AdminOtaCount} OTA ready
+                            </span>
+                          </div>
+                        </section>
+
+                        <aside className="mav2-dark-panel mav2-control-panel">
+                          <div className="mav2-control-title">
+                            <span className="mav2-control-radio">
+                              ◉
+                            </span>
+                            <div>
+                              <h2>
+                                Device Control Center
+                              </h2>
+                              <p>
+                                Perform fleet actions for the selected device(s).
+                              </p>
+                            </div>
+                          </div>
+
+                          <div className="mav2-selected-summary">
+                            <strong>
+                              {mav2AdminSelectedAssets.length}
+                            </strong>
+                            <div>
+                              <span>
+                                {
+                                  mav2AdminSelectedAssets.length === 1
+                                    ? mav2AdminPrimaryAsset?.name ||
+                                      mav2AdminPrimaryAsset?.deviceId
+                                    : 'M2 devices selected'
+                                }
+                              </span>
+                              <small>
+                                {
+                                  mav2AdminSelectedAssets.length === 0
+                                    ? 'Select an OTA-ready device from the table.'
+                                    : mav2AdminSelectedAssets.length === 1
+                                      ? mav2AdminPrimaryAsset?.deviceId
+                                      : 'Actions apply to the selected fleet.'
+                                }
+                              </small>
+                            </div>
+                          </div>
+
+                          <div className="mav2-control-actions">
+                            <button
+                              type="button"
+                              className="mav2-control-action refresh"
+                              disabled={
+                                mav2SelectedAssetIds.length === 0 ||
+                                mav2AdminAction === 'refresh'
                               }
+                              onClick={() =>
+                                void queueMav2Refresh(
+                                  mav2SelectedAssetIds
+                                )
+                              }
+                            >
+                              <span className="icon">↻</span>
+                              <span>
+                                <strong>
+                                  Refresh Temp + GPS
+                                </strong>
+                                <small>
+                                  Request fresh temperature and GPS telemetry.
+                                </small>
+                              </span>
+                              <b>›</b>
+                            </button>
+
+                            <button
+                              type="button"
+                              className="mav2-control-action reporting"
+                              disabled={
+                                mav2AdminSelectedAssets.length !== 1
+                              }
+                              onClick={() => {
+                                if (
+                                  mav2AdminPrimaryAsset
+                                ) {
+                                  openMav2Reporting(
+                                    mav2AdminPrimaryAsset
+                                  )
+                                }
+                              }}
+                            >
+                              <span className="icon">▤</span>
+                              <span>
+                                <strong>
+                                  Reporting Configuration
+                                </strong>
+                                <small>
+                                  Edit Moving, Parked, and movement-check intervals.
+                                </small>
+                              </span>
+                              <b>›</b>
+                            </button>
+
+                            <button
+                              type="button"
+                              className="mav2-control-action ota"
+                              onClick={() =>
+                                setMav2AdminSection(
+                                  'firmware'
+                                )
+                              }
+                            >
+                              <span className="icon">⇧</span>
+                              <span>
+                                <strong>
+                                  Deploy Firmware
+                                </strong>
+                                <small>
+                                  Push an OTA build to selected M2 devices.
+                                </small>
+                              </span>
+                              <b>›</b>
+                            </button>
+
+                            <button
+                              type="button"
+                              className="mav2-control-action commands"
+                              onClick={() =>
+                                setMav2AdminSection(
+                                  'commands'
+                                )
+                              }
+                            >
+                              <span className="icon">›_</span>
+                              <span>
+                                <strong>
+                                  Device Commands
+                                </strong>
+                                <small>
+                                  Review delivery, install, and completion status.
+                                </small>
+                              </span>
+                              <b>›</b>
+                            </button>
+                          </div>
+
+                          <div className="mav2-recent-activity">
+                            <div className="mav2-recent-head">
+                              <div>
+                                <h3>
+                                  Recent Command Activity
+                                </h3>
+                                <small>
+                                  Latest commands sent to MAV2 devices.
+                                </small>
+                              </div>
+
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  setMav2AdminSection(
+                                    'commands'
+                                  )
+                                }
+                              >
+                                View All
+                              </button>
                             </div>
 
-                            <div className="mav2-firmware-hash">
-                              {
-                                firmware.binarySha256
-                                  ? firmware.binarySha256
-                                      .slice(0, 12)
-                                  : 'No binary'
-                              }
-                            </div>
+                            {
+                              (
+                                mav2AdminData.commands ||
+                                []
+                              )
+                                .slice(0, 5)
+                                .map(
+                                  (command: any) => (
+                                    <div
+                                      className="mav2-activity-row"
+                                      key={command.id}
+                                    >
+                                      <span
+                                        className={
+                                          `activity-dot ${String(
+                                            command.status ||
+                                            ''
+                                          ).toLowerCase()}`
+                                        }
+                                      >
+                                        {
+                                          command.status ===
+                                            'COMPLETED'
+                                            ? '✓'
+                                            : command.status ===
+                                                'FAILED'
+                                              ? '!'
+                                              : '•'
+                                        }
+                                      </span>
 
-                            <div className="mav2-admin-inline-actions">
-                              {
-                                firmware.compileStatus ===
-                                  'FAILED' && (
+                                      <div>
+                                        <strong>
+                                          {
+                                            command.type ===
+                                              'REFRESH_NOW'
+                                              ? 'Refresh Temp + GPS'
+                                              : `Deploy Firmware ${
+                                                  command.firmware?.version ||
+                                                  ''
+                                                }`
+                                          }
+                                        </strong>
+                                        <small>
+                                          {
+                                            command.asset?.name ||
+                                            command.asset?.deviceId ||
+                                            'M2 device'
+                                          }
+                                        </small>
+                                      </div>
+
+                                      <time>
+                                        {
+                                          formatDateTime(
+                                            command.createdAt
+                                          )
+                                        }
+                                      </time>
+                                    </div>
+                                  )
+                                )
+                            }
+                          </div>
+                        </aside>
+                      </div>
+                    )
+                  }
+
+                  {
+                    mav2AdminSection === 'reporting' && (
+                      <section className="mav2-dark-panel mav2-section-panel">
+                        <div className="mav2-dark-panel-head">
+                          <div>
+                            <h2>
+                              Reporting Profiles
+                            </h2>
+                            <p>
+                              Configure the real Moving and Parked reporting intervals used by each M2.
+                            </p>
+                          </div>
+
+                          <div className="mav2-section-chip">
+                            Ping 60s
+                          </div>
+                        </div>
+
+                        <div className="mav2-reporting-guide">
+                          <div>
+                            <strong>Moving</strong>
+                            <span>
+                              GPS and temperature intervals while the trailer is moving.
+                            </span>
+                          </div>
+
+                          <div>
+                            <strong>Parked</strong>
+                            <span>
+                              GPS and temperature intervals whenever the trailer is parked.
+                            </span>
+                          </div>
+
+                          <div>
+                            <strong>Device control</strong>
+                            <span>
+                              Movement check controls how often a parked M2 checks GNSS locally.
+                            </span>
+                          </div>
+                        </div>
+
+                        <div className="mav2-reporting-table">
+                          <div className="mav2-reporting-head">
+                            <span>M2</span>
+                            <span>Moving</span>
+                            <span>Parked</span>
+                            <span>Movement</span>
+                            <span>Config</span>
+                            <span />
+                          </div>
+
+                          {
+                            mav2AdminAssets.map(
+                              (asset: any) => (
+                                <div
+                                  className="mav2-reporting-row"
+                                  key={asset.id}
+                                >
+                                  <div>
+                                    <strong>
+                                      {
+                                        asset.name ||
+                                        asset.deviceId
+                                      }
+                                    </strong>
+                                    <small>
+                                      {asset.deviceId}
+                                    </small>
+                                  </div>
+
+                                  <div>
+                                    <strong>
+                                      GPS {
+                                        Math.round(
+                                          Number(
+                                            asset.mav2LocationMovingSec ??
+                                            60
+                                          ) / 60
+                                        )
+                                      }m
+                                    </strong>
+                                    <small>
+                                      Temp {
+                                        Math.round(
+                                          Number(
+                                            asset.mav2TemperatureMovingSec ??
+                                            60
+                                          ) / 60
+                                        )
+                                      }m
+                                    </small>
+                                  </div>
+
+                                  <div>
+                                    <strong>
+                                      GPS {
+                                        Math.round(
+                                          Number(
+                                            asset.mav2LocationParkedSec ??
+                                            asset.mav2LocationParkedOnSec ??
+                                            1800
+                                          ) / 60
+                                        )
+                                      }m
+                                    </strong>
+                                    <small>
+                                      Temp {
+                                        Math.round(
+                                          Number(
+                                            asset.mav2TemperatureParkedSec ??
+                                            asset.mav2TemperatureParkedOnSec ??
+                                            300
+                                          ) / 60
+                                        )
+                                      }m
+                                    </small>
+                                  </div>
+
+                                  <div>
+                                    <strong>
+                                      {
+                                        Number(
+                                          asset.mav2MovementCheckSec ??
+                                          15
+                                        )
+                                      }s
+                                    </strong>
+                                    <small>
+                                      Local GNSS check
+                                    </small>
+                                  </div>
+
+                                  <div>
+                                    <strong>
+                                      v{
+                                        Number(
+                                          asset.mav2ConfigVersion ??
+                                          1
+                                        )
+                                      }
+                                    </strong>
+                                    <small>
+                                      Device config
+                                    </small>
+                                  </div>
+
                                   <button
-                                    className="secondary-action"
+                                    className="mav2-dark-button primary"
                                     type="button"
                                     onClick={() =>
-                                      void retryMav2Firmware(
-                                        firmware.id
+                                      openMav2Reporting(
+                                        asset
                                       )
                                     }
                                   >
-                                    Retry Compile
+                                    Edit
                                   </button>
-                                )
-                              }
+                                </div>
+                              )
+                            )
+                          }
+                        </div>
+                      </section>
+                    )
+                  }
 
-                              <button
-                                className="primary-action"
-                                type="button"
-                                disabled={
-                                  firmware.compileStatus !==
-                                    'READY' ||
-                                  mav2SelectedAssetIds.length ===
-                                    0 ||
-                                  mav2AdminAction ===
-                                    `deploy-${firmware.id}`
-                                }
-                                onClick={() =>
-                                  void deployMav2Firmware(
-                                    firmware
-                                  )
-                                }
-                              >
-                                {
-                                  mav2AdminAction ===
-                                  `deploy-${firmware.id}`
-                                    ? 'Queuing...'
-                                    : 'Deploy to Selected'
-                                }
-                              </button>
+                  {
+                    mav2AdminSection === 'firmware' && (
+                      <div className="mav2-firmware-workspace">
+                        <section className="mav2-dark-panel mav2-section-panel">
+                          <div className="mav2-dark-panel-head">
+                            <div>
+                              <h2>
+                                Upload Firmware
+                              </h2>
+                              <p>
+                                Upload an OTA-compatible Arduino sketch and compile it for the MAV2 ESP32-S3.
+                              </p>
                             </div>
 
+                            <span className="mav2-section-chip">
+                              {mav2SelectedAssetIds.length} selected
+                            </span>
+                          </div>
+
+                          <div className="mav2-firmware-upload">
+                            <label>
+                              Version
+                              <input
+                                type="text"
+                                placeholder="Example: 5.0.4"
+                                value={mav2FirmwareVersion}
+                                onChange={(event) =>
+                                  setMav2FirmwareVersion(
+                                    event.target.value
+                                  )
+                                }
+                              />
+                            </label>
+
+                            <label>
+                              Arduino sketch (.ino)
+                              <input
+                                id="mav2-firmware-file"
+                                type="file"
+                                accept=".ino,text/plain"
+                                onChange={(event) =>
+                                  setMav2FirmwareFile(
+                                    event.target.files?.[0] ||
+                                    null
+                                  )
+                                }
+                              />
+                            </label>
+
+                            <button
+                              className="mav2-dark-button primary"
+                              type="button"
+                              onClick={() =>
+                                void uploadMav2Firmware()
+                              }
+                              disabled={
+                                mav2AdminAction === 'upload' ||
+                                !mav2FirmwareFile ||
+                                !mav2FirmwareVersion.trim()
+                              }
+                            >
+                              {
+                                mav2AdminAction === 'upload'
+                                  ? 'Uploading...'
+                                  : 'Upload & Compile'
+                              }
+                            </button>
+                          </div>
+
+                          <div className="mav2-admin-help dark">
+                            MAVTRACK compiles the sketch for the ESP32-S3 before it can be deployed. Only OTA-enabled M2 devices can receive remote firmware.
+                          </div>
+                        </section>
+
+                        <section className="mav2-dark-panel mav2-section-panel">
+                          <div className="mav2-dark-panel-head">
+                            <div>
+                              <h2>
+                                OTA Firmware Library
+                              </h2>
+                              <p>
+                                Ready builds can be deployed to the M2 devices selected in Fleet Control.
+                              </p>
+                            </div>
+                          </div>
+
+                          <div className="mav2-firmware-table">
                             {
-                              firmware.compileStatus ===
-                                'FAILED' &&
-                              firmware.compileLog && (
-                                <pre className="mav2-compile-log">
-                                  {
-                                    firmware.compileLog
-                                  }
-                                </pre>
-                              )
+                              (
+                                mav2AdminData.firmwares ||
+                                []
+                              ).length > 0
+                                ? (
+                                    mav2AdminData.firmwares ||
+                                    []
+                                  ).map(
+                                    (firmware: any) => (
+                                      <div
+                                        className="mav2-firmware-row"
+                                        key={firmware.id}
+                                      >
+                                        <div>
+                                          <strong>
+                                            v{firmware.version}
+                                          </strong>
+                                          <small>
+                                            {firmware.fileName}
+                                          </small>
+                                        </div>
+
+                                        <span
+                                          className={
+                                            `mav2-build-status ${String(
+                                              firmware.compileStatus ||
+                                              ''
+                                            ).toLowerCase()}`
+                                          }
+                                        >
+                                          {
+                                            firmware.compileStatus
+                                          }
+                                        </span>
+
+                                        <div className="mav2-firmware-size">
+                                          {
+                                            firmware.binarySize
+                                              ? `${Math.round(
+                                                  firmware.binarySize /
+                                                  1024
+                                                )} KB`
+                                              : '--'
+                                          }
+                                        </div>
+
+                                        <div className="mav2-firmware-hash">
+                                          {
+                                            firmware.binarySha256
+                                              ? firmware.binarySha256
+                                                  .slice(0, 12)
+                                              : 'No binary'
+                                          }
+                                        </div>
+
+                                        <div className="mav2-admin-inline-actions">
+                                          {
+                                            firmware.compileStatus ===
+                                              'FAILED' && (
+                                              <button
+                                                className="mav2-dark-button secondary"
+                                                type="button"
+                                                onClick={() =>
+                                                  void retryMav2Firmware(
+                                                    firmware.id
+                                                  )
+                                                }
+                                              >
+                                                Retry
+                                              </button>
+                                            )
+                                          }
+
+                                          <button
+                                            className="mav2-dark-button primary"
+                                            type="button"
+                                            disabled={
+                                              firmware.compileStatus !==
+                                                'READY' ||
+                                              mav2SelectedAssetIds.length ===
+                                                0 ||
+                                              mav2AdminAction ===
+                                                `deploy-${firmware.id}`
+                                            }
+                                            onClick={() =>
+                                              void deployMav2Firmware(
+                                                firmware
+                                              )
+                                            }
+                                          >
+                                            {
+                                              mav2AdminAction ===
+                                              `deploy-${firmware.id}`
+                                                ? 'Queuing...'
+                                                : 'Deploy to Selected'
+                                            }
+                                          </button>
+                                        </div>
+
+                                        {
+                                          firmware.compileStatus ===
+                                            'FAILED' &&
+                                          firmware.compileLog && (
+                                            <pre className="mav2-compile-log">
+                                              {
+                                                firmware.compileLog
+                                              }
+                                            </pre>
+                                          )
+                                        }
+                                      </div>
+                                    )
+                                  )
+                                : (
+                                  <div className="mav2-admin-empty dark">
+                                    No firmware builds uploaded yet.
+                                  </div>
+                                )
                             }
                           </div>
-                        )
-                      )
-                      : (
-                        <div className="mav2-admin-empty">
-                          No firmware builds uploaded yet.
-                        </div>
-                      )
+                        </section>
+                      </div>
+                    )
                   }
-                </div>
-              </section>
 
-              <section
-                className="page-card mav2-admin-card"
-                style={{
-                  display:
-                    mav2AdminSection ===
-                    'commands'
-                      ? undefined
-                      : 'none'
-                }}
-              >
-                <div className="mav2-admin-card-head">
-                  <div>
-                    <span className="page-kicker">
-                      Remote Commands
-                    </span>
-                    <h2>
-                      Command Center
-                    </h2>
-                    <small>
-                      Queue telemetry refreshes and monitor command delivery to each M2.
-                    </small>
-                  </div>
-
-                  <div className="mav2-admin-inline-actions">
-                    <button
-                      className="secondary-action"
-                      type="button"
-                      onClick={() =>
-                        void queueMav2Refresh(
-                          mav2SelectedAssetIds
-                        )
-                      }
-                      disabled={
-                        mav2SelectedAssetIds.length ===
-                          0 ||
-                        mav2AdminAction ===
-                          'refresh'
-                      }
-                    >
-                      Refresh Selected
-                    </button>
-
-                    <button
-                      className="primary-action"
-                      type="button"
-                      onClick={() =>
-                        void queueMav2Refresh(
-                          [],
-                          true
-                        )
-                      }
-                      disabled={
-                        mav2AdminAction ===
-                        'refresh'
-                      }
-                    >
-                      Refresh All M2
-                    </button>
-                  </div>
-                </div>
-
-                <div className="mav2-command-summary">
-                  <strong>
-                    {mav2SelectedAssetIds.length}
-                  </strong>
-                  <span>
-                    M2 selected for targeted commands
-                  </span>
-                  <small>
-                    Select devices from Overview. Current remote command polling interval: 60 seconds.
-                  </small>
-                </div>
-
-                <div className="mav2-command-list">
                   {
-                    (
-                      mav2AdminData.commands ||
-                      []
-                    ).slice(
-                      0,
-                      30
-                    ).map(
-                      (command: any) => (
-                        <div
-                          className="mav2-command-row"
-                          key={command.id}
-                        >
+                    mav2AdminSection === 'commands' && (
+                      <section className="mav2-dark-panel mav2-section-panel">
+                        <div className="mav2-dark-panel-head">
                           <div>
-                            <strong>
-                              {
-                                command.type ===
-                                  'REFRESH_NOW'
-                                  ? 'Refresh telemetry'
-                                  : `Firmware ${command.firmware?.version || ''}`
-                              }
-                            </strong>
-                            <small>
-                              {
-                                command.asset?.name ||
-                                command.asset?.deviceId
-                              }
-                              {' · '}
-                              {
-                                formatDateTime(
-                                  command.createdAt
+                            <h2>
+                              Device Commands
+                            </h2>
+                            <p>
+                              Queue telemetry refreshes and monitor command delivery and OTA status.
+                            </p>
+                          </div>
+
+                          <div className="mav2-admin-inline-actions">
+                            <button
+                              className="mav2-dark-button secondary"
+                              type="button"
+                              onClick={() =>
+                                void queueMav2Refresh(
+                                  mav2SelectedAssetIds
                                 )
                               }
-                            </small>
+                              disabled={
+                                mav2SelectedAssetIds.length === 0 ||
+                                mav2AdminAction === 'refresh'
+                              }
+                            >
+                              Refresh Selected
+                            </button>
+
+                            <button
+                              className="mav2-dark-button primary"
+                              type="button"
+                              onClick={() =>
+                                void queueMav2Refresh(
+                                  [],
+                                  true
+                                )
+                              }
+                              disabled={
+                                mav2AdminAction === 'refresh'
+                              }
+                            >
+                              Refresh All M2
+                            </button>
                           </div>
+                        </div>
 
-                          <span
-                            className={
-                              `mav2-command-status ${String(
-                                command.status ||
-                                ''
-                              ).toLowerCase()}`
-                            }
-                          >
-                            {
-                              command.status
-                            }
+                        <div className="mav2-command-summary">
+                          <strong>
+                            {mav2AdminPendingCount}
+                          </strong>
+                          <span>
+                            pending or installing commands
                           </span>
-
                           <small>
-                            {
-                              command.resultMessage ||
-                              (
-                                command.deliveredAt
-                                  ? 'Delivered to device'
-                                  : 'Waiting for device check-in'
-                              )
-                            }
+                            Remote command polling interval: 60 seconds.
                           </small>
                         </div>
-                      )
+
+                        <div className="mav2-command-list">
+                          {
+                            (
+                              mav2AdminData.commands ||
+                              []
+                            )
+                              .slice(0, 50)
+                              .map(
+                                (command: any) => (
+                                  <div
+                                    className="mav2-command-row"
+                                    key={command.id}
+                                  >
+                                    <div>
+                                      <strong>
+                                        {
+                                          command.type ===
+                                            'REFRESH_NOW'
+                                            ? 'Refresh Temp + GPS'
+                                            : `Firmware ${
+                                                command.firmware?.version ||
+                                                ''
+                                              }`
+                                        }
+                                      </strong>
+                                      <small>
+                                        {
+                                          command.asset?.name ||
+                                          command.asset?.deviceId
+                                        }
+                                        {' · '}
+                                        {
+                                          formatDateTime(
+                                            command.createdAt
+                                          )
+                                        }
+                                      </small>
+                                    </div>
+
+                                    <span
+                                      className={
+                                        `mav2-command-status ${String(
+                                          command.status ||
+                                          ''
+                                        ).toLowerCase()}`
+                                      }
+                                    >
+                                      {command.status}
+                                    </span>
+
+                                    <small>
+                                      {
+                                        command.resultMessage ||
+                                        (
+                                          command.deliveredAt
+                                            ? 'Delivered to device'
+                                            : 'Waiting for device check-in'
+                                        )
+                                      }
+                                    </small>
+                                  </div>
+                                )
+                              )
+                          }
+                        </div>
+                      </section>
                     )
                   }
                 </div>
-              </section>
+              </div>
             </section>
           )
         }

@@ -838,7 +838,25 @@ export function registerMav2RemoteControl(
               mav2MovementCheckSec:
                 true,
               mav2ConfigVersion:
-                true
+                true,
+              telemetry: {
+                where: {
+                  isBackfill: false
+                },
+                orderBy: {
+                  receivedAt: 'desc'
+                },
+                take: 1,
+                select: {
+                  temperature: true,
+                  batteryVoltage: true,
+                  batteryPercent: true,
+                  movementStatus: true,
+                  powerSource: true,
+                  reeferPower: true,
+                  receivedAt: true
+                }
+              }
             },
             orderBy: {
               name: 'asc'
@@ -901,8 +919,13 @@ export function registerMav2RemoteControl(
       return res.json({
         ok: true,
         assets: assets.map(
-          (asset) => ({
+          ({
+            telemetry,
+            ...asset
+          }) => ({
             ...asset,
+            latestTelemetry:
+              telemetry[0] ?? null,
             mav2LocationParkedSec:
               asset.mav2LocationParkedOnSec,
             mav2TemperatureParkedSec:

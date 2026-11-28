@@ -13483,3 +13483,999 @@ button:disabled {
     grid-template-columns: 1fr;
   }
 }
+
+
+/* =====================================================
+   MAV2 ADMIN — FLEET CONTROL DARK WORKSPACE
+   Matches the approved MAVTRACK admin concept.
+   ===================================================== */
+
+.mav2-admin-dark {
+  --m2-bg: #06111f;
+  --m2-panel: #0d1a2b;
+  --m2-panel-2: #101f32;
+  --m2-panel-3: #13263c;
+  --m2-border: #29435d;
+  --m2-border-soft: #1b3148;
+  --m2-text: #f4f8fd;
+  --m2-muted: #8fa5bc;
+  --m2-cyan: #23d7e5;
+  --m2-blue: #1597ff;
+  --m2-blue-soft: rgba(21, 151, 255, .16);
+  --m2-green: #38e58c;
+  --m2-yellow: #f0c554;
+  --m2-red: #ff657a;
+  padding: 22px 24px 28px;
+  background:
+    radial-gradient(circle at 78% 0%, rgba(22, 149, 255, .11), transparent 28%),
+    linear-gradient(180deg, #071320 0%, #06111f 100%);
+  color: var(--m2-text);
+}
+
+.mav2-admin-shell {
+  display: grid;
+  grid-template-columns: 190px minmax(0, 1fr);
+  gap: 22px;
+  width: min(1540px, 100%);
+  margin: 0 auto;
+}
+
+.mav2-admin-subnav {
+  position: sticky;
+  top: 0;
+  align-self: start;
+  display: grid;
+  gap: 7px;
+  padding: 13px;
+  border: 1px solid var(--m2-border-soft);
+  border-radius: 14px;
+  background:
+    linear-gradient(180deg, rgba(17, 35, 55, .98), rgba(8, 22, 37, .98));
+  box-shadow: 0 18px 48px rgba(0, 0, 0, .22);
+}
+
+.mav2-admin-subnav-title {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 9px 9px 13px;
+  margin-bottom: 3px;
+  border-bottom: 1px solid rgba(95, 135, 170, .2);
+  color: #fff;
+  font-size: .82rem;
+}
+
+.mav2-admin-subnav-icon {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 8px;
+  background: rgba(21, 151, 255, .16);
+  color: var(--m2-cyan);
+  font-size: .9rem;
+}
+
+.mav2-admin-subnav button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 42px;
+  padding: 0 11px;
+  border: 1px solid transparent;
+  border-radius: 9px;
+  background: transparent;
+  color: #c8d5e4;
+  font: inherit;
+  font-size: .72rem;
+  font-weight: 700;
+  text-align: left;
+  cursor: pointer;
+  transition: .16s ease;
+}
+
+.mav2-admin-subnav button > span {
+  width: 20px;
+  color: #91a9c0;
+  text-align: center;
+}
+
+.mav2-admin-subnav button:hover {
+  background: rgba(255, 255, 255, .035);
+  color: #fff;
+}
+
+.mav2-admin-subnav button.active {
+  border-color: #1db8f0;
+  background:
+    linear-gradient(90deg, rgba(13, 126, 203, .25), rgba(14, 68, 112, .24));
+  color: #fff;
+  box-shadow:
+    inset 3px 0 0 #17cfee,
+    0 0 20px rgba(23, 181, 238, .08);
+}
+
+.mav2-admin-subnav button.active > span {
+  color: var(--m2-cyan);
+}
+
+.mav2-admin-subnav-footer {
+  display: grid;
+  gap: 5px;
+  padding: 12px 10px 4px;
+  margin-top: 5px;
+  border-top: 1px solid rgba(95, 135, 170, .16);
+  color: #6f879f;
+  font-size: .6rem;
+}
+
+.mav2-admin-main {
+  min-width: 0;
+}
+
+.mav2-admin-breadcrumb {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 2px 0 16px;
+  color: #7690aa;
+  font-size: .69rem;
+}
+
+.mav2-admin-breadcrumb strong {
+  color: #e7eef7;
+}
+
+.mav2-admin-hero {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 22px;
+  align-items: center;
+  margin-bottom: 18px;
+}
+
+.mav2-admin-hero-title {
+  display: flex;
+  align-items: center;
+  gap: 15px;
+}
+
+.mav2-admin-device-icon {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 58px;
+  height: 43px;
+  border: 1px solid #536f8a;
+  border-radius: 8px;
+  background:
+    linear-gradient(180deg, #2b4059, #14263a);
+  box-shadow:
+    inset 0 0 0 3px rgba(255,255,255,.03),
+    0 8px 22px rgba(0,0,0,.25);
+  color: #d9e6f4;
+  font-size: .72rem;
+  font-weight: 900;
+}
+
+.mav2-admin-device-icon::before {
+  content: "";
+  position: absolute;
+  top: -16px;
+  width: 2px;
+  height: 16px;
+  background: #b5c8db;
+  border-radius: 99px;
+}
+
+.mav2-admin-hero h1 {
+  margin: 0 0 4px;
+  color: #fff;
+  font-size: 1.72rem;
+  line-height: 1.05;
+  letter-spacing: -.025em;
+}
+
+.mav2-admin-hero p {
+  margin: 0;
+  color: #a2b4c7;
+  font-size: .76rem;
+}
+
+.mav2-admin-hero-actions {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+
+.mav2-admin-info-callout {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-height: 44px;
+  padding: 0 14px;
+  border: 1px solid #1ebfd2;
+  border-radius: 9px;
+  background: rgba(12, 77, 101, .22);
+  color: #c8e9ef;
+  font-size: .67rem;
+  white-space: nowrap;
+}
+
+.mav2-admin-info-callout > span {
+  color: var(--m2-cyan);
+  font-size: .95rem;
+}
+
+.mav2-admin-tabs {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 5px;
+  margin-bottom: 18px;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}
+
+.mav2-admin-tabs button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  min-height: 47px;
+  padding: 0 14px;
+  border: 1px solid #39526c;
+  border-radius: 9px;
+  background:
+    linear-gradient(180deg, #132238, #0e1a2b);
+  color: #d3deeb;
+  font: inherit;
+  font-size: .72rem;
+  cursor: pointer;
+  transition: .17s ease;
+}
+
+.mav2-admin-tabs button > span {
+  color: #bdd0e2;
+  font-size: .92rem;
+}
+
+.mav2-admin-tabs button:hover {
+  border-color: #4c6d8d;
+  background: #14263d;
+}
+
+.mav2-admin-tabs button.active {
+  border-color: #1ba9ff;
+  background:
+    linear-gradient(180deg, rgba(22, 145, 232, .22), rgba(15, 57, 94, .7));
+  color: #fff;
+  box-shadow:
+    inset 0 0 0 1px rgba(28, 202, 255, .18),
+    0 0 18px rgba(21, 151, 255, .16);
+}
+
+.mav2-admin-tabs button.active > span {
+  color: var(--m2-cyan);
+}
+
+.mav2-admin-tabs small {
+  display: none;
+}
+
+.mav2-admin-error {
+  margin-bottom: 14px;
+  border: 1px solid rgba(255, 101, 122, .4);
+  background: rgba(103, 24, 39, .25);
+  color: #ffb4bf;
+}
+
+.mav2-control-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1.65fr) minmax(330px, .9fr);
+  gap: 16px;
+  align-items: stretch;
+}
+
+.mav2-dark-panel {
+  min-width: 0;
+  border: 1px solid #34506c;
+  border-radius: 12px;
+  background:
+    linear-gradient(180deg, rgba(15, 31, 49, .98), rgba(9, 22, 37, .99));
+  box-shadow: 0 18px 42px rgba(0, 0, 0, .2);
+}
+
+.mav2-dark-panel-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 17px 18px 15px;
+  border-bottom: 1px solid #243b52;
+}
+
+.mav2-dark-panel-head h2,
+.mav2-control-title h2 {
+  margin: 0 0 4px;
+  color: #fff;
+  font-size: .93rem;
+  letter-spacing: -.01em;
+}
+
+.mav2-dark-panel-head p,
+.mav2-control-title p {
+  margin: 0;
+  color: #8fa6bd;
+  font-size: .63rem;
+  line-height: 1.45;
+}
+
+.mav2-device-count,
+.mav2-section-chip {
+  display: inline-flex;
+  align-items: center;
+  min-height: 27px;
+  padding: 0 9px;
+  border: 1px solid #375473;
+  border-radius: 7px;
+  background: #14263b;
+  color: #d9e5f0;
+  font-size: .62rem;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.mav2-device-toolbar {
+  display: grid;
+  grid-template-columns: minmax(240px, 1fr) 135px 155px;
+  gap: 9px;
+  padding: 11px 14px;
+  border-bottom: 1px solid #24394f;
+  background: rgba(9, 22, 36, .7);
+}
+
+.mav2-admin-search {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 36px;
+  padding: 0 11px;
+  border: 1px solid #3a5570;
+  border-radius: 7px;
+  background: #091522;
+  color: #94a8bd;
+}
+
+.mav2-admin-search > span {
+  font-size: 1rem;
+}
+
+.mav2-admin-search input,
+.mav2-device-toolbar select,
+.mav2-admin-dark .mav2-firmware-upload input {
+  width: 100%;
+  min-width: 0;
+  min-height: 34px;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: #e8f0f8;
+  font: inherit;
+  font-size: .65rem;
+}
+
+.mav2-admin-search input::placeholder {
+  color: #71859b;
+}
+
+.mav2-device-toolbar select {
+  padding: 0 10px;
+  border: 1px solid #3a5570;
+  border-radius: 7px;
+  background: #0d1c2c;
+}
+
+.mav2-device-toolbar select option {
+  background: #0d1c2c;
+  color: #fff;
+}
+
+.mav2-fleet-table {
+  overflow-x: auto;
+}
+
+.mav2-fleet-table-head,
+.mav2-fleet-row {
+  display: grid;
+  grid-template-columns:
+    30px
+    minmax(105px, .9fr)
+    minmax(82px, .72fr)
+    minmax(115px, 1fr)
+    minmax(75px, .65fr)
+    minmax(80px, .7fr)
+    minmax(78px, .68fr)
+    minmax(108px, .9fr);
+  gap: 10px;
+  align-items: center;
+  min-width: 850px;
+}
+
+.mav2-fleet-table-head {
+  min-height: 39px;
+  padding: 0 14px;
+  border-bottom: 1px solid #36516c;
+  background: #0b1a2a;
+  color: #b6c6d6;
+  font-size: .57rem;
+  font-weight: 800;
+}
+
+.mav2-fleet-table-head input,
+.mav2-fleet-row input {
+  width: 15px;
+  height: 15px;
+  accent-color: #16a9ff;
+}
+
+.mav2-fleet-row {
+  min-height: 52px;
+  padding: 0 14px;
+  border-bottom: 1px solid #1d3348;
+  color: #d8e3ee;
+  font-size: .62rem;
+  transition: .14s ease;
+}
+
+.mav2-fleet-row:last-child {
+  border-bottom: 0;
+}
+
+.mav2-fleet-row:hover {
+  background: rgba(26, 77, 117, .14);
+}
+
+.mav2-fleet-row.selected {
+  background:
+    linear-gradient(90deg, rgba(13, 110, 171, .3), rgba(15, 62, 96, .14));
+  box-shadow: inset 3px 0 0 #24c7f0;
+}
+
+.mav2-fleet-row .device-id,
+.mav2-table-metric {
+  display: grid;
+  gap: 2px;
+}
+
+.mav2-fleet-row .device-id strong {
+  color: #eef7ff;
+  font-size: .64rem;
+}
+
+.mav2-fleet-row small {
+  color: #738ba3;
+  font-size: .54rem;
+  font-style: normal;
+}
+
+.mav2-fleet-row .asset-name {
+  color: #dbe7f2;
+  font-weight: 700;
+}
+
+.mav2-online-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  width: fit-content;
+  min-height: 23px;
+  padding: 0 8px;
+  border-radius: 999px;
+  font-size: .56rem;
+  font-style: normal;
+  font-weight: 900;
+}
+
+.mav2-online-pill i {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+}
+
+.mav2-online-pill.online {
+  background: rgba(34, 197, 94, .18);
+  color: #65f29f;
+}
+
+.mav2-online-pill.online i {
+  background: #4cf28f;
+  box-shadow: 0 0 9px rgba(76, 242, 143, .7);
+}
+
+.mav2-online-pill.offline {
+  background: rgba(148, 163, 184, .13);
+  color: #a8b6c4;
+}
+
+.mav2-online-pill.offline i {
+  background: #72869b;
+}
+
+.mav2-table-metric.temp {
+  color: #52e5df;
+  font-weight: 800;
+}
+
+.mav2-table-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 15px;
+  min-height: 48px;
+  padding: 0 17px;
+  border-top: 1px solid #263f57;
+  color: #8299b0;
+  font-size: .57rem;
+}
+
+.mav2-control-panel {
+  padding: 16px;
+}
+
+.mav2-control-title {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding-bottom: 13px;
+}
+
+.mav2-control-radio {
+  display: grid;
+  place-items: center;
+  width: 37px;
+  height: 37px;
+  border-radius: 10px;
+  background: rgba(35, 215, 229, .1);
+  color: var(--m2-cyan);
+  font-size: 1.2rem;
+}
+
+.mav2-selected-summary {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  min-height: 48px;
+  padding: 8px 10px;
+  margin: 0 0 10px;
+  border: 1px solid #284158;
+  border-radius: 9px;
+  background: rgba(7, 19, 31, .7);
+}
+
+.mav2-selected-summary > strong {
+  display: grid;
+  place-items: center;
+  min-width: 33px;
+  height: 33px;
+  border-radius: 8px;
+  background: #15324d;
+  color: #51d9f0;
+  font-size: .82rem;
+}
+
+.mav2-selected-summary > div {
+  display: grid;
+  gap: 2px;
+}
+
+.mav2-selected-summary span {
+  color: #e8f1fa;
+  font-size: .64rem;
+  font-weight: 800;
+}
+
+.mav2-selected-summary small {
+  color: #7890a7;
+  font-size: .55rem;
+}
+
+.mav2-control-actions {
+  display: grid;
+  gap: 7px;
+}
+
+.mav2-control-action {
+  display: grid;
+  grid-template-columns: 38px minmax(0, 1fr) auto;
+  gap: 10px;
+  align-items: center;
+  width: 100%;
+  min-height: 55px;
+  padding: 7px 11px;
+  border: 1px solid #315478;
+  border-radius: 9px;
+  background:
+    linear-gradient(90deg, rgba(14, 52, 85, .55), rgba(8, 29, 49, .75));
+  color: #fff;
+  text-align: left;
+  cursor: pointer;
+  transition: .15s ease;
+}
+
+.mav2-control-action:hover:not(:disabled) {
+  transform: translateY(-1px);
+  border-color: #25aeea;
+  background:
+    linear-gradient(90deg, rgba(14, 74, 119, .65), rgba(9, 37, 61, .8));
+}
+
+.mav2-control-action:disabled {
+  cursor: not-allowed;
+  opacity: .42;
+}
+
+.mav2-control-action .icon {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 8px;
+  color: #31caff;
+  font-size: 1.05rem;
+}
+
+.mav2-control-action.reporting .icon {
+  color: #26e1d7;
+}
+
+.mav2-control-action.ota .icon {
+  color: #55e6bc;
+}
+
+.mav2-control-action.commands .icon {
+  color: #c2d9f0;
+}
+
+.mav2-control-action > span:nth-child(2) {
+  display: grid;
+  gap: 2px;
+}
+
+.mav2-control-action strong {
+  font-size: .66rem;
+}
+
+.mav2-control-action small {
+  color: #8da4bb;
+  font-size: .54rem;
+  line-height: 1.35;
+}
+
+.mav2-control-action b {
+  color: #8fa7bf;
+  font-size: 1.05rem;
+}
+
+.mav2-recent-activity {
+  margin-top: 15px;
+  padding-top: 13px;
+  border-top: 1px solid #2a4259;
+}
+
+.mav2-recent-head {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 7px;
+}
+
+.mav2-recent-head h3 {
+  margin: 0 0 2px;
+  color: #fff;
+  font-size: .74rem;
+}
+
+.mav2-recent-head small {
+  color: #8197ad;
+  font-size: .52rem;
+}
+
+.mav2-recent-head button {
+  border: 0;
+  background: none;
+  color: var(--m2-cyan);
+  font-size: .56rem;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.mav2-activity-row {
+  display: grid;
+  grid-template-columns: 18px minmax(0, 1fr) auto;
+  gap: 7px;
+  align-items: center;
+  min-height: 39px;
+  border-bottom: 1px solid rgba(69, 96, 122, .22);
+}
+
+.mav2-activity-row:last-child {
+  border-bottom: 0;
+}
+
+.activity-dot {
+  display: grid;
+  place-items: center;
+  width: 15px;
+  height: 15px;
+  border-radius: 50%;
+  background: #53677b;
+  color: #fff;
+  font-size: .48rem;
+  font-weight: 900;
+}
+
+.activity-dot.completed {
+  background: #2dcf72;
+}
+
+.activity-dot.failed {
+  background: #e75368;
+}
+
+.activity-dot.pending,
+.activity-dot.installing {
+  background: #2c8be9;
+}
+
+.mav2-activity-row > div {
+  display: grid;
+  gap: 1px;
+}
+
+.mav2-activity-row strong {
+  color: #dfe9f3;
+  font-size: .57rem;
+}
+
+.mav2-activity-row small {
+  color: #72889d;
+  font-size: .5rem;
+}
+
+.mav2-activity-row time {
+  color: #8ca2b8;
+  font-size: .49rem;
+  white-space: nowrap;
+}
+
+.mav2-section-panel {
+  width: 100%;
+}
+
+.mav2-reporting-guide {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  padding: 14px 16px 2px;
+  margin-bottom: 12px;
+}
+
+.mav2-admin-dark .mav2-reporting-guide > div {
+  border-color: #2b465f;
+  background:
+    linear-gradient(180deg, #10243a, #0b1a2a);
+}
+
+.mav2-admin-dark .mav2-reporting-guide strong {
+  color: #e9f4ff;
+}
+
+.mav2-admin-dark .mav2-reporting-guide span {
+  color: #839bb2;
+}
+
+.mav2-admin-dark .mav2-reporting-table {
+  margin: 0 16px 16px;
+  border-color: #2c465f;
+  background: #0a1827;
+}
+
+.mav2-admin-dark .mav2-reporting-head {
+  background: #102238;
+  color: #9db1c4;
+}
+
+.mav2-admin-dark .mav2-reporting-row {
+  border-top-color: #20384e;
+  background: #0c1a2a;
+}
+
+.mav2-admin-dark .mav2-reporting-row:hover {
+  background: #10263b;
+}
+
+.mav2-admin-dark .mav2-reporting-row strong {
+  color: #e7f0fa;
+}
+
+.mav2-admin-dark .mav2-reporting-row small {
+  color: #758da4;
+}
+
+.mav2-firmware-workspace {
+  display: grid;
+  gap: 16px;
+}
+
+.mav2-admin-dark .mav2-firmware-upload {
+  grid-template-columns: 150px minmax(260px, 1fr) auto;
+  gap: 12px;
+  align-items: end;
+  padding: 16px;
+}
+
+.mav2-admin-dark .mav2-firmware-upload label {
+  color: #a8bbcd;
+  font-size: .58rem;
+  font-weight: 800;
+}
+
+.mav2-admin-dark .mav2-firmware-upload input {
+  margin-top: 6px;
+  padding: 0 10px;
+  border: 1px solid #38536d;
+  border-radius: 7px;
+  background: #091724;
+}
+
+.mav2-admin-dark .mav2-firmware-table {
+  padding: 0 16px 16px;
+}
+
+.mav2-admin-dark .mav2-firmware-row {
+  border-color: #263f57;
+  background: #0c1a2a;
+  color: #dce8f4;
+}
+
+.mav2-admin-dark .mav2-firmware-row small,
+.mav2-admin-dark .mav2-firmware-hash,
+.mav2-admin-dark .mav2-firmware-size {
+  color: #8298ae;
+}
+
+.mav2-dark-button {
+  min-height: 34px;
+  padding: 0 12px;
+  border: 1px solid #3b5873;
+  border-radius: 7px;
+  font: inherit;
+  font-size: .58rem;
+  font-weight: 800;
+  cursor: pointer;
+  transition: .15s ease;
+}
+
+.mav2-dark-button.primary {
+  border-color: #149de7;
+  background:
+    linear-gradient(180deg, #138dd4, #0c6eb2);
+  color: #fff;
+}
+
+.mav2-dark-button.secondary {
+  background: #102238;
+  color: #d7e4f1;
+}
+
+.mav2-dark-button:hover:not(:disabled) {
+  filter: brightness(1.12);
+}
+
+.mav2-dark-button:disabled {
+  opacity: .42;
+  cursor: not-allowed;
+}
+
+.mav2-admin-help.dark {
+  margin: 0 16px 16px;
+  color: #7f96ad;
+}
+
+.mav2-admin-empty.dark {
+  padding: 22px;
+  color: #8197ac;
+  text-align: center;
+}
+
+.mav2-admin-dark .mav2-command-summary {
+  margin: 14px 16px;
+  border-color: #2f536f;
+  background: rgba(11, 64, 97, .22);
+}
+
+.mav2-admin-dark .mav2-command-summary span {
+  color: #c8e6f4;
+}
+
+.mav2-admin-dark .mav2-command-summary small {
+  color: #8197ad;
+}
+
+.mav2-admin-dark .mav2-command-list {
+  padding: 0 16px 16px;
+}
+
+.mav2-admin-dark .mav2-command-row {
+  border-color: #263f57;
+  background: #0c1a2a;
+}
+
+.mav2-admin-dark .mav2-command-row strong {
+  color: #e5eef7;
+}
+
+.mav2-admin-dark .mav2-command-row small {
+  color: #7f96ad;
+}
+
+@media (max-width: 1180px) {
+  .mav2-admin-shell {
+    grid-template-columns: 1fr;
+  }
+
+  .mav2-admin-subnav {
+    position: static;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+
+  .mav2-admin-subnav-title,
+  .mav2-admin-subnav-footer {
+    display: none;
+  }
+
+  .mav2-control-layout {
+    grid-template-columns: 1fr;
+  }
+
+  .mav2-admin-hero {
+    grid-template-columns: 1fr;
+  }
+
+  .mav2-admin-hero-actions {
+    justify-content: space-between;
+  }
+}
+
+@media (max-width: 820px) {
+  .mav2-admin-dark {
+    padding: 16px;
+  }
+
+  .mav2-admin-subnav,
+  .mav2-admin-tabs {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .mav2-device-toolbar {
+    grid-template-columns: 1fr;
+  }
+
+  .mav2-admin-info-callout {
+    white-space: normal;
+  }
+
+  .mav2-admin-hero-actions {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .mav2-reporting-guide {
+    grid-template-columns: 1fr;
+  }
+
+  .mav2-admin-dark .mav2-firmware-upload {
+    grid-template-columns: 1fr;
+  }
+}

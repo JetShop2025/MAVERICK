@@ -675,6 +675,42 @@ async function compileFirmware(
   return job
 }
 
+function mav2SupportsRemoteRestart(
+  version: string | null | undefined
+) {
+  const match =
+    String(
+      version ?? ''
+    ).match(
+      /^(\d+)\.(\d+)\.(\d+)/
+    )
+
+  if (!match) {
+    return false
+  }
+
+  const major =
+    Number(match[1])
+  const minor =
+    Number(match[2])
+  const patch =
+    Number(match[3])
+
+  return (
+    major > 5 ||
+    (
+      major === 5 &&
+      (
+        minor > 0 ||
+        (
+          minor === 0 &&
+          patch >= 4
+        )
+      )
+    )
+  )
+}
+
 function commandPayload(
   command: {
     id: number
@@ -926,6 +962,10 @@ export function registerMav2RemoteControl(
             ...asset,
             latestTelemetry:
               telemetry[0] ?? null,
+            mav2SupportsRestart:
+              mav2SupportsRemoteRestart(
+                asset.mav2FirmwareVersion
+              ),
             mav2LocationParkedSec:
               asset.mav2LocationParkedOnSec,
             mav2TemperatureParkedSec:
@@ -1608,9 +1648,39 @@ export function registerMav2RemoteControl(
               }
             },
             select: {
-              id: true
+              id: true,
+              deviceId: true,
+              mav2FirmwareVersion:
+                true
             }
           })
+
+      const unsupported =
+        assets.filter(
+          (asset) =>
+            !mav2SupportsRemoteRestart(
+              asset.mav2FirmwareVersion
+            )
+        )
+
+      if (
+        unsupported.length > 0 ||
+        assets.length !==
+          requestedIds.length
+      ) {
+        return res
+          .status(409)
+          .json({
+            ok: false,
+            message:
+              'Restart M2 requires firmware 5.0.4 or newer on every selected device',
+            unsupported:
+              unsupported.map(
+                (asset) =>
+                  asset.deviceId
+              )
+          })
+      }
 
       let created = 0
 

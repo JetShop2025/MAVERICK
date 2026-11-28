@@ -17769,7 +17769,11 @@ function App() {
                               className="mav2-control-action restart"
                               disabled={
                                 mav2SelectedAssetIds.length === 0 ||
-                                mav2AdminAction === 'restart'
+                                mav2AdminAction === 'restart' ||
+                                mav2AdminSelectedAssets.some(
+                                  (asset: any) =>
+                                    !asset.mav2SupportsRestart
+                                )
                               }
                               onClick={() =>
                                 void queueMav2Restart(
@@ -17783,7 +17787,14 @@ function App() {
                                   Restart M2
                                 </strong>
                                 <small>
-                                  Reboot the selected M2 and reconnect automatically.
+                                  {
+                                    mav2AdminSelectedAssets.some(
+                                      (asset: any) =>
+                                        !asset.mav2SupportsRestart
+                                    )
+                                      ? 'Requires firmware 5.0.4 or newer.'
+                                      : 'Reboot the selected M2 and reconnect automatically.'
+                                  }
                                 </small>
                               </span>
                               <b>›</b>
@@ -18374,7 +18385,11 @@ function App() {
                               }
                               disabled={
                                 mav2SelectedAssetIds.length === 0 ||
-                                mav2AdminAction === 'restart'
+                                mav2AdminAction === 'restart' ||
+                                mav2AdminSelectedAssets.some(
+                                  (asset: any) =>
+                                    !asset.mav2SupportsRestart
+                                )
                               }
                             >
                               Restart Selected

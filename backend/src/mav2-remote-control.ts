@@ -818,9 +818,26 @@ export function registerMav2RemoteControl(
               deviceId: true,
               name: true,
               groupName: true,
+              trackingSource: true,
               mav2FirmwareVersion:
                 true,
               mav2LastCheckInAt:
+                true,
+              mav2LocationMovingSec:
+                true,
+              mav2TemperatureMovingSec:
+                true,
+              mav2LocationParkedOnSec:
+                true,
+              mav2TemperatureParkedOnSec:
+                true,
+              mav2LocationParkedOffSec:
+                true,
+              mav2TemperatureParkedOffSec:
+                true,
+              mav2MovementCheckSec:
+                true,
+              mav2ConfigVersion:
                 true
             },
             orderBy: {

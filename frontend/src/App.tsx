@@ -3569,8 +3569,24 @@ function App() {
     locationParkedOnMin: '30',
     temperatureParkedOnMin: '5',
     locationParkedOffMin: '30',
-    temperatureParkedOffMin: '30'
+    temperatureParkedOffMin: '30',
+    movementCheckSec: '15'
   })
+
+  const [
+    mav2ReportingTarget,
+    setMav2ReportingTarget
+  ] = useState<any>(null)
+
+  const [
+    mav2AdminSection,
+    setMav2AdminSection
+  ] = useState<
+    'overview' |
+    'reporting' |
+    'firmware' |
+    'commands'
+  >('overview')
 
   const [
     mav2AdminData,
@@ -8420,8 +8436,10 @@ function App() {
       }
     }
 
-  const openMav2Reporting = () => {
-    if (!selectedAsset) {
+  const openMav2Reporting = (
+    asset: any = selectedAsset
+  ) => {
+    if (!asset) {
       return
     }
 
@@ -8442,37 +8460,45 @@ function App() {
       )
     }
 
+    setMav2ReportingTarget(asset)
     setMav2ReportingError('')
     setMav2ReportingForm({
       locationMovingMin:
         toMinutes(
-          selectedAsset.mav2LocationMovingSec,
+          asset.mav2LocationMovingSec,
           60
         ),
       temperatureMovingMin:
         toMinutes(
-          selectedAsset.mav2TemperatureMovingSec,
+          asset.mav2TemperatureMovingSec,
           60
         ),
       locationParkedOnMin:
         toMinutes(
-          selectedAsset.mav2LocationParkedOnSec,
+          asset.mav2LocationParkedOnSec,
           1800
         ),
       temperatureParkedOnMin:
         toMinutes(
-          selectedAsset.mav2TemperatureParkedOnSec,
+          asset.mav2TemperatureParkedOnSec,
           300
         ),
       locationParkedOffMin:
         toMinutes(
-          selectedAsset.mav2LocationParkedOffSec,
+          asset.mav2LocationParkedOffSec,
           1800
         ),
       temperatureParkedOffMin:
         toMinutes(
-          selectedAsset.mav2TemperatureParkedOffSec,
+          asset.mav2TemperatureParkedOffSec,
           1800
+        ),
+      movementCheckSec:
+        String(
+          Number(
+            asset.mav2MovementCheckSec ??
+            15
+          )
         )
     })
     setMav2ReportingOpen(true)
@@ -8485,7 +8511,11 @@ function App() {
           'maverick_token'
         )
 
-      if (!selectedAsset?.id || !token) {
+      const reportingAsset =
+        mav2ReportingTarget ||
+        selectedAsset
+
+      if (!reportingAsset?.id || !token) {
         setMav2ReportingError(
           'Asset or session information is unavailable.'
         )
@@ -8493,7 +8523,7 @@ function App() {
       }
 
       if (
-        trackingSourceCode(selectedAsset) !==
+        trackingSourceCode(reportingAsset) !==
         'MAV2'
       ) {
         setMav2ReportingError(
@@ -8551,13 +8581,31 @@ function App() {
         values[key] = parsed
       }
 
+      const movementCheckSec =
+        Number(
+          mav2ReportingForm.movementCheckSec
+        )
+
+      if (
+        !Number.isInteger(
+          movementCheckSec
+        ) ||
+        movementCheckSec < 5 ||
+        movementCheckSec > 300
+      ) {
+        setMav2ReportingError(
+          'Movement check must be a whole number between 5 and 300 seconds.'
+        )
+        return
+      }
+
       setMav2ReportingSaving(true)
       setMav2ReportingError('')
 
       try {
         const res =
           await fetch(
-            `${API_BASE}/api/assets/${selectedAsset.id}`,
+            `${API_BASE}/api/assets/${reportingAsset.id}`,
             {
               method: 'PATCH',
               headers: {
@@ -8578,7 +8626,9 @@ function App() {
                 mav2LocationParkedOffSec:
                   values.locationParkedOffMin * 60,
                 mav2TemperatureParkedOffSec:
-                  values.temperatureParkedOffMin * 60
+                  values.temperatureParkedOffMin * 60,
+                mav2MovementCheckSec:
+                  movementCheckSec
               })
             }
           )
@@ -8610,6 +8660,27 @@ function App() {
             )
         )
 
+        setMav2AdminData(
+          (current: any) => ({
+            ...current,
+            assets: (
+              current.assets || []
+            ).map(
+              (asset: any) =>
+                asset.id ===
+                  data.asset.id
+                  ? {
+                      ...asset,
+                      ...data.asset
+                    }
+                  : asset
+            )
+          })
+        )
+
+        setMav2ReportingTarget(
+          data.asset
+        )
         setMav2ReportingOpen(false)
       } catch {
         setMav2ReportingError(
@@ -16746,13 +16817,13 @@ function App() {
               <div className="page-header">
                 <div>
                   <span className="page-kicker">
-                    Admin only
+                    MAV2 Administration
                   </span>
                   <h1>
-                    MAV2 Control Center
+                    M2 Control Center
                   </h1>
                   <p>
-                    Remote telemetry commands and OTA firmware management for ESP32-S3 MAV2 units.
+                    Centralized administration for M2 device health, reporting intervals, remote commands and OTA firmware.
                   </p>
                 </div>
 
@@ -16788,10 +16859,142 @@ function App() {
                       'refresh'
                     }
                   >
-                    Refresh All M2 Now
+                    Refresh All M2
                   </button>
                 </div>
               </div>
+
+              <div className="mav2-admin-stats">
+                <div className="mav2-stat-card">
+                  <span>Total M2</span>
+                  <strong>
+                    {(mav2AdminData.assets || []).length}
+                  </strong>
+                  <small>Active MAV2 assets</small>
+                </div>
+
+                <div className="mav2-stat-card">
+                  <span>Online now</span>
+                  <strong>
+                    {
+                      (mav2AdminData.assets || [])
+                        .filter(
+                          (asset: any) =>
+                            asset.mav2LastCheckInAt &&
+                            (
+                              Date.now() -
+                              new Date(
+                                asset.mav2LastCheckInAt
+                              ).getTime()
+                            ) < 120000
+                        ).length
+                    }
+                  </strong>
+                  <small>Check-in within 2 minutes</small>
+                </div>
+
+                <div className="mav2-stat-card">
+                  <span>OTA enabled</span>
+                  <strong>
+                    {
+                      (mav2AdminData.assets || [])
+                        .filter(
+                          (asset: any) =>
+                            Boolean(
+                              asset.mav2FirmwareVersion
+                            )
+                        ).length
+                    }
+                  </strong>
+                  <small>Ready for remote firmware</small>
+                </div>
+
+                <div className="mav2-stat-card">
+                  <span>Pending commands</span>
+                  <strong>
+                    {
+                      (mav2AdminData.commands || [])
+                        .filter(
+                          (command: any) =>
+                            [
+                              'PENDING',
+                              'INSTALLING'
+                            ].includes(
+                              String(
+                                command.status || ''
+                              ).toUpperCase()
+                            )
+                        ).length
+                    }
+                  </strong>
+                  <small>Waiting or installing</small>
+                </div>
+              </div>
+
+              <nav
+                className="mav2-admin-tabs"
+                aria-label="MAV2 administration"
+              >
+                <button
+                  type="button"
+                  className={
+                    mav2AdminSection === 'overview'
+                      ? 'active'
+                      : ''
+                  }
+                  onClick={() =>
+                    setMav2AdminSection('overview')
+                  }
+                >
+                  <strong>Overview</strong>
+                  <small>Fleet health & actions</small>
+                </button>
+
+                <button
+                  type="button"
+                  className={
+                    mav2AdminSection === 'reporting'
+                      ? 'active'
+                      : ''
+                  }
+                  onClick={() =>
+                    setMav2AdminSection('reporting')
+                  }
+                >
+                  <strong>Reporting & Intervals</strong>
+                  <small>GPS, temp & ping timing</small>
+                </button>
+
+                <button
+                  type="button"
+                  className={
+                    mav2AdminSection === 'firmware'
+                      ? 'active'
+                      : ''
+                  }
+                  onClick={() =>
+                    setMav2AdminSection('firmware')
+                  }
+                >
+                  <strong>Firmware / OTA</strong>
+                  <small>Builds & deployments</small>
+                </button>
+
+                <button
+                  type="button"
+                  className={
+                    mav2AdminSection === 'commands'
+                      ? 'active'
+                      : ''
+                  }
+                  onClick={() =>
+                    setMav2AdminSection('commands')
+                  }
+                >
+                  <strong>Commands</strong>
+                  <small>Queue & device history</small>
+                </button>
+              </nav>
 
               {
                 mav2AdminError && (
@@ -16802,7 +17005,16 @@ function App() {
               }
 
               <div className="mav2-admin-grid">
-                <section className="page-card mav2-admin-card">
+                <section
+                  className="page-card mav2-admin-card mav2-fleet-card"
+                  style={{
+                    display:
+                      mav2AdminSection ===
+                      'overview'
+                        ? undefined
+                        : 'none'
+                  }}
+                >
                   <div className="mav2-admin-card-head">
                     <div>
                       <span className="page-kicker">
@@ -16836,7 +17048,7 @@ function App() {
                           )
                         }
                       >
-                        Select All
+                        Select OTA Ready
                       </button>
 
                       <button
@@ -16936,27 +17148,55 @@ function App() {
                                     : 'Never'
                                 }
                               </span>
+                              <span>
+                                Config v{
+                                  Number(
+                                    asset.mav2ConfigVersion ??
+                                    1
+                                  )
+                                } · Movement {
+                                  Number(
+                                    asset.mav2MovementCheckSec ??
+                                    15
+                                  )
+                                }s · Ping 60s
+                              </span>
                             </div>
 
-                            <button
-                              className="secondary-action"
-                              type="button"
-                              onClick={(event) => {
-                                event.preventDefault()
-                                void queueMav2Refresh(
-                                  [asset.id]
-                                )
-                              }}
-                              disabled={
-                                !asset.mav2FirmwareVersion
-                              }
-                            >
-                              {
-                                asset.mav2FirmwareVersion
-                                  ? 'Refresh Now'
-                                  : 'Bootstrap First'
-                              }
-                            </button>
+                            <div className="mav2-row-actions">
+                              <button
+                                className="secondary-action"
+                                type="button"
+                                onClick={(event) => {
+                                  event.preventDefault()
+                                  openMav2Reporting(
+                                    asset
+                                  )
+                                }}
+                              >
+                                Configure
+                              </button>
+
+                              <button
+                                className="secondary-action"
+                                type="button"
+                                onClick={(event) => {
+                                  event.preventDefault()
+                                  void queueMav2Refresh(
+                                    [asset.id]
+                                  )
+                                }}
+                                disabled={
+                                  !asset.mav2FirmwareVersion
+                                }
+                              >
+                                {
+                                  asset.mav2FirmwareVersion
+                                    ? 'Refresh Now'
+                                    : 'Bootstrap First'
+                                }
+                              </button>
+                            </div>
                           </label>
                         )
                       )
@@ -16964,7 +17204,16 @@ function App() {
                   </div>
                 </section>
 
-                <section className="page-card mav2-admin-card">
+                <section
+                  className="page-card mav2-admin-card mav2-admin-upload-card"
+                  style={{
+                    display:
+                      mav2AdminSection ===
+                      'firmware'
+                        ? undefined
+                        : 'none'
+                  }}
+                >
                   <div className="mav2-admin-card-head">
                     <div>
                       <span className="page-kicker">
@@ -17037,7 +17286,224 @@ function App() {
                 </section>
               </div>
 
-              <section className="page-card mav2-admin-card mav2-firmware-library">
+              <section
+                className="page-card mav2-admin-card mav2-reporting-admin"
+                style={{
+                  display:
+                    mav2AdminSection ===
+                    'reporting'
+                      ? undefined
+                      : 'none'
+                }}
+              >
+                <div className="mav2-admin-card-head">
+                  <div>
+                    <span className="page-kicker">
+                      Device configuration
+                    </span>
+                    <h2>
+                      Reporting & Ping Intervals
+                    </h2>
+                    <small>
+                      Configure GPS, temperature and movement timing per M2. Remote command ping is currently fixed at 60 seconds.
+                    </small>
+                  </div>
+                </div>
+
+                <div className="mav2-reporting-guide">
+                  <div>
+                    <strong>Moving</strong>
+                    <span>
+                      Independent GPS and temperature intervals while the trailer is moving.
+                    </span>
+                  </div>
+
+                  <div>
+                    <strong>
+                      Parked · Reefer ON
+                    </strong>
+                    <span>
+                      Intervals used while parked with external reefer power detected.
+                    </span>
+                  </div>
+
+                  <div>
+                    <strong>
+                      Parked · Reefer OFF
+                    </strong>
+                    <span>
+                      Intervals used while parked without reefer power.
+                    </span>
+                  </div>
+
+                  <div>
+                    <strong>
+                      Device control
+                    </strong>
+                    <span>
+                      Movement check is configurable. Remote command ping is fixed at 60 seconds.
+                    </span>
+                  </div>
+                </div>
+
+                <div className="mav2-reporting-table">
+                  <div className="mav2-reporting-head">
+                    <span>M2</span>
+                    <span>Moving</span>
+                    <span>Parked · ON</span>
+                    <span>Parked · OFF</span>
+                    <span>Movement</span>
+                    <span>Config</span>
+                    <span />
+                  </div>
+
+                  {
+                    (
+                      mav2AdminData.assets ||
+                      []
+                    ).map(
+                      (asset: any) => (
+                        <div
+                          className="mav2-reporting-row"
+                          key={asset.id}
+                        >
+                          <div>
+                            <strong>
+                              {
+                                asset.name ||
+                                asset.deviceId
+                              }
+                            </strong>
+                            <small>
+                              {asset.deviceId}
+                            </small>
+                          </div>
+
+                          <div>
+                            <strong>
+                              GPS {
+                                Math.round(
+                                  Number(
+                                    asset.mav2LocationMovingSec ??
+                                    60
+                                  ) / 60
+                                )
+                              }m
+                            </strong>
+                            <small>
+                              Temp {
+                                Math.round(
+                                  Number(
+                                    asset.mav2TemperatureMovingSec ??
+                                    60
+                                  ) / 60
+                                )
+                              }m
+                            </small>
+                          </div>
+
+                          <div>
+                            <strong>
+                              GPS {
+                                Math.round(
+                                  Number(
+                                    asset.mav2LocationParkedOnSec ??
+                                    1800
+                                  ) / 60
+                                )
+                              }m
+                            </strong>
+                            <small>
+                              Temp {
+                                Math.round(
+                                  Number(
+                                    asset.mav2TemperatureParkedOnSec ??
+                                    300
+                                  ) / 60
+                                )
+                              }m
+                            </small>
+                          </div>
+
+                          <div>
+                            <strong>
+                              GPS {
+                                Math.round(
+                                  Number(
+                                    asset.mav2LocationParkedOffSec ??
+                                    1800
+                                  ) / 60
+                                )
+                              }m
+                            </strong>
+                            <small>
+                              Temp {
+                                Math.round(
+                                  Number(
+                                    asset.mav2TemperatureParkedOffSec ??
+                                    1800
+                                  ) / 60
+                                )
+                              }m
+                            </small>
+                          </div>
+
+                          <div>
+                            <strong>
+                              {
+                                Number(
+                                  asset.mav2MovementCheckSec ??
+                                  15
+                                )
+                              }s
+                            </strong>
+                            <small>
+                              Ping 60s
+                            </small>
+                          </div>
+
+                          <div>
+                            <strong>
+                              v{
+                                Number(
+                                  asset.mav2ConfigVersion ??
+                                  1
+                                )
+                              }
+                            </strong>
+                            <small>
+                              Device config
+                            </small>
+                          </div>
+
+                          <button
+                            className="primary-action"
+                            type="button"
+                            onClick={() =>
+                              openMav2Reporting(
+                                asset
+                              )
+                            }
+                          >
+                            Edit
+                          </button>
+                        </div>
+                      )
+                    )
+                  }
+                </div>
+              </section>
+
+              <section
+                className="page-card mav2-admin-card mav2-firmware-library"
+                style={{
+                  display:
+                    mav2AdminSection ===
+                    'firmware'
+                      ? undefined
+                      : 'none'
+                }}
+              >
                 <div className="mav2-admin-card-head">
                   <div>
                     <span className="page-kicker">
@@ -17177,16 +17643,77 @@ function App() {
                 </div>
               </section>
 
-              <section className="page-card mav2-admin-card">
+              <section
+                className="page-card mav2-admin-card"
+                style={{
+                  display:
+                    mav2AdminSection ===
+                    'commands'
+                      ? undefined
+                      : 'none'
+                }}
+              >
                 <div className="mav2-admin-card-head">
                   <div>
                     <span className="page-kicker">
-                      Audit
+                      Remote Commands
                     </span>
                     <h2>
-                      Recent Remote Commands
+                      Command Center
                     </h2>
+                    <small>
+                      Queue telemetry refreshes and monitor command delivery to each M2.
+                    </small>
                   </div>
+
+                  <div className="mav2-admin-inline-actions">
+                    <button
+                      className="secondary-action"
+                      type="button"
+                      onClick={() =>
+                        void queueMav2Refresh(
+                          mav2SelectedAssetIds
+                        )
+                      }
+                      disabled={
+                        mav2SelectedAssetIds.length ===
+                          0 ||
+                        mav2AdminAction ===
+                          'refresh'
+                      }
+                    >
+                      Refresh Selected
+                    </button>
+
+                    <button
+                      className="primary-action"
+                      type="button"
+                      onClick={() =>
+                        void queueMav2Refresh(
+                          [],
+                          true
+                        )
+                      }
+                      disabled={
+                        mav2AdminAction ===
+                        'refresh'
+                      }
+                    >
+                      Refresh All M2
+                    </button>
+                  </div>
+                </div>
+
+                <div className="mav2-command-summary">
+                  <strong>
+                    {mav2SelectedAssetIds.length}
+                  </strong>
+                  <span>
+                    M2 selected for targeted commands
+                  </span>
+                  <small>
+                    Select devices from Overview. Current remote command polling interval: 60 seconds.
+                  </small>
                 </div>
 
                 <div className="mav2-command-list">
@@ -17670,22 +18197,6 @@ function App() {
                   </dd>
                 </div>
 
-                {
-                  trackingSourceCode(selectedAsset) === 'MAV2' && (
-                    <div>
-                      <dt>
-                        MAV2 Reporting
-                      </dt>
-
-                      <dd>
-                        {
-                          `Moving: GPS ${Math.round(Number(selectedAsset?.mav2LocationMovingSec ?? 60) / 60)}m / Temp ${Math.round(Number(selectedAsset?.mav2TemperatureMovingSec ?? 60) / 60)}m · Parked Reefer ON: GPS ${Math.round(Number(selectedAsset?.mav2LocationParkedOnSec ?? 1800) / 60)}m / Temp ${Math.round(Number(selectedAsset?.mav2TemperatureParkedOnSec ?? 300) / 60)}m · OFF: GPS ${Math.round(Number(selectedAsset?.mav2LocationParkedOffSec ?? 1800) / 60)}m / Temp ${Math.round(Number(selectedAsset?.mav2TemperatureParkedOffSec ?? 1800) / 60)}m`
-                        }
-                      </dd>
-                    </div>
-                  )
-                }
-
                 <div>
                   <dt>
                     Movement
@@ -17802,24 +18313,6 @@ function App() {
                   Temp Limits
                 </button>
 
-                {
-                  trackingSourceCode(selectedAsset) === 'MAV2' && (
-                    <button
-                      className="secondary-action"
-                      onClick={() => {
-                        setDetailsOpen(false)
-                        openMav2Reporting()
-                      }}
-                      type="button"
-                      disabled={
-                        !selectedAsset
-                      }
-                    >
-                      Reporting
-                    </button>
-                  )
-                }
-
                 <button
                   className="primary-action"
                   onClick={() => {
@@ -17868,7 +18361,11 @@ function App() {
                   </span>
 
                   <h2>
-                    {selectedAssetName}
+                    {
+                      mav2ReportingTarget?.name ||
+                      mav2ReportingTarget?.deviceId ||
+                      selectedAssetName
+                    }
                   </h2>
 
                   <small className="modal-device-id">
@@ -18052,18 +18549,53 @@ function App() {
                 </div>
 
                 <div className="rename-help">
+                  <strong>Device control</strong>
                   <span>
-                    Movement is still checked locally every {
-                      Number(
-                        selectedAsset?.mav2MovementCheckSec ??
-                        15
-                      )
-                    } seconds. A PARKED → MOVING transition sends immediately.
+                    Movement is checked locally on the M2. A PARKED → MOVING transition can trigger an immediate report.
+                  </span>
+                </div>
+
+                <div className="share-load-grid">
+                  <label>
+                    Movement check (seconds)
+                    <input
+                      type="number"
+                      min="5"
+                      max="300"
+                      step="1"
+                      value={
+                        mav2ReportingForm.movementCheckSec
+                      }
+                      onChange={(event) =>
+                        setMav2ReportingForm(
+                          (current) => ({
+                            ...current,
+                            movementCheckSec:
+                              event.target.value
+                          })
+                        )
+                      }
+                    />
+                  </label>
+
+                  <label>
+                    Remote command ping
+                    <input
+                      type="text"
+                      value="60 seconds"
+                      readOnly
+                    />
+                  </label>
+                </div>
+
+                <div className="rename-help">
+                  <span>
+                    Remote command ping is fixed at 60 seconds in the current MAV2 firmware.
                   </span>
                   <span>
                     Current config version: {
                       Number(
-                        selectedAsset?.mav2ConfigVersion ??
+                        mav2ReportingTarget?.mav2ConfigVersion ??
                         1
                       )
                     }

@@ -11911,7 +11911,13 @@ function App() {
 
                           <div className="asset-battery-row">
                             <dt>
-                              Battery
+                              {
+                                trackingSourceCode(
+                                  selectedAsset
+                                ) === 'MAV2'
+                                  ? 'M2 Backup Battery'
+                                  : 'Battery'
+                              }
                             </dt>
 
                             <dd>
@@ -11967,7 +11973,7 @@ function App() {
                                   <span>
                                     {trackingSourceCode(selectedAsset) === 'DIGITAL_MATTER'
                                       ? 'Digital Matter Battery'
-                                      : 'MAV2 Battery'}
+                                      : 'Internal Li-ion'}
                                   </span>
                                 </div>
                               </div>

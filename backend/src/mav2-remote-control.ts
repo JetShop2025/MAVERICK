@@ -1558,6 +1558,110 @@ export function registerMav2RemoteControl(
   )
 
   app.post(
+    '/api/admin/mav2/restart',
+    requireAuth,
+    requireMav2Admin,
+    async (
+      req: AuthenticatedRequest,
+      res
+    ) => {
+      const companyId =
+        req.user!.companyId
+
+      const requestedIds =
+        Array.isArray(
+          req.body?.assetIds
+        )
+          ? req.body.assetIds
+              .map(Number)
+              .filter(
+                Number.isInteger
+              )
+          : []
+
+      if (
+        requestedIds.length === 0
+      ) {
+        return res
+          .status(400)
+          .json({
+            ok: false,
+            message:
+              'Select at least one MAV2 asset'
+          })
+      }
+
+      const assets =
+        await prisma.asset
+          .findMany({
+            where: {
+              companyId,
+              active: true,
+              trackingSource:
+                'MAV2',
+              mav2FirmwareVersion: {
+                not: null
+              },
+              id: {
+                in:
+                  requestedIds
+              }
+            },
+            select: {
+              id: true
+            }
+          })
+
+      let created = 0
+
+      for (const asset of assets) {
+        const pending =
+          await prisma.mav2Command
+            .findFirst({
+              where: {
+                assetId:
+                  asset.id,
+                type:
+                  'RESTART_M2',
+                status:
+                  'PENDING'
+              },
+              select: {
+                id: true
+              }
+            })
+
+        if (!pending) {
+          await prisma.mav2Command
+            .create({
+              data: {
+                companyId,
+                assetId:
+                  asset.id,
+                type:
+                  'RESTART_M2',
+                status:
+                  'PENDING',
+                requestedByEmail:
+                  req.user!.email
+              }
+            })
+
+          created++
+        }
+      }
+
+      return res.json({
+        ok: true,
+        targeted:
+          assets.length,
+        queued:
+          created
+      })
+    }
+  )
+
+  app.post(
     '/api/admin/mav2/firmware/:id/deploy',
     requireAuth,
     requireMav2Admin,

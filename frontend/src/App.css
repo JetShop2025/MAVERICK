@@ -14479,3 +14479,69 @@ button:disabled {
     grid-template-columns: 1fr;
   }
 }
+
+
+/* MAV2 map-card quick refresh */
+.asset-head-content {
+  min-width: 0;
+  flex: 1;
+}
+
+.asset-title-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  min-width: 0;
+}
+
+.asset-title-row > strong {
+  min-width: 0;
+}
+
+.asset-quick-refresh {
+  flex: 0 0 auto;
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border: 1px solid rgba(96, 165, 250, .45);
+  border-radius: 50%;
+  background:
+    linear-gradient(180deg, rgba(37, 99, 235, .42), rgba(29, 78, 216, .2));
+  color: #7dd3fc;
+  font-size: 1.02rem;
+  font-weight: 900;
+  line-height: 1;
+  cursor: pointer;
+  box-shadow: 0 4px 12px rgba(37, 99, 235, .18);
+  transition: .16s ease;
+}
+
+.asset-quick-refresh:hover:not(:disabled) {
+  transform: translateY(-1px);
+  border-color: #38bdf8;
+  background:
+    linear-gradient(180deg, rgba(14, 165, 233, .55), rgba(29, 78, 216, .3));
+  color: #e0f2fe;
+}
+
+.asset-quick-refresh:disabled {
+  cursor: wait;
+  opacity: .85;
+}
+
+.asset-quick-refresh.refreshing {
+  animation: mav2-quick-refresh-spin 1s linear infinite;
+}
+
+@keyframes mav2-quick-refresh-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.mav2-control-action.restart .icon {
+  color: #fbbf24;
+}

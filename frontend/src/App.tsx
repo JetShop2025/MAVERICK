@@ -3645,6 +3645,15 @@ function App() {
   ] = useState('')
 
   const [
+    mav2QuickRefresh,
+    setMav2QuickRefresh
+  ] = useState<{
+    assetId: number
+    deviceId: string
+    receivedAt: string | null
+  } | null>(null)
+
+  const [
     notificationsOpen,
     setNotificationsOpen
   ] = useState(false)
@@ -3749,6 +3758,44 @@ function App() {
       telemetryControllerRef.current?.abort()
     }
   }, [selectedDeviceId, isLoggedIn, loadTelemetry])
+
+  useEffect(() => {
+    if (!mav2QuickRefresh) {
+      return
+    }
+
+    const currentReceivedAt =
+      telemetry?.deviceId ===
+        mav2QuickRefresh.deviceId
+        ? telemetry?.receivedAt ??
+          null
+        : null
+
+    if (
+      currentReceivedAt &&
+      currentReceivedAt !==
+        mav2QuickRefresh.receivedAt
+    ) {
+      setMav2QuickRefresh(null)
+      return
+    }
+
+    const timeout =
+      window.setTimeout(
+        () =>
+          setMav2QuickRefresh(
+            null
+          ),
+        75000
+      )
+
+    return () =>
+      window.clearTimeout(timeout)
+  }, [
+    mav2QuickRefresh,
+    telemetry?.deviceId,
+    telemetry?.receivedAt
+  ])
 
 
   // =====================================================
@@ -7934,6 +7981,157 @@ function App() {
       }
     }
 
+  const queueMav2Restart =
+    async (
+      assetIds: number[]
+    ) => {
+      const token =
+        localStorage.getItem(
+          'maverick_token'
+        )
+
+      if (
+        !token ||
+        assetIds.length === 0
+      ) {
+        return
+      }
+
+      const selectedNames =
+        mav2AdminAssets
+          .filter(
+            (asset: any) =>
+              assetIds.includes(
+                asset.id
+              )
+          )
+          .map(
+            (asset: any) =>
+              asset.name ||
+              asset.deviceId
+          )
+
+      const label =
+        selectedNames.length === 1
+          ? selectedNames[0]
+          : `${selectedNames.length} selected M2 devices`
+
+      if (
+        !window.confirm(
+          `Restart ${label}? The device(s) will briefly go offline and reconnect automatically.`
+        )
+      ) {
+        return
+      }
+
+      setMav2AdminAction(
+        'restart'
+      )
+      setMav2AdminError('')
+
+      try {
+        const res =
+          await fetch(
+            `${API_BASE}/api/admin/mav2/restart`,
+            {
+              method: 'POST',
+              headers: {
+                'Content-Type':
+                  'application/json',
+                Authorization:
+                  `Bearer ${token}`
+              },
+              body: JSON.stringify({
+                assetIds
+              })
+            }
+          )
+
+        const data =
+          await res.json()
+
+        if (!res.ok || !data.ok) {
+          throw new Error(
+            data.message ||
+            'Unable to queue M2 restart'
+          )
+        }
+
+        await loadMav2AdminControl()
+      } catch (error) {
+        setMav2AdminError(
+          error instanceof Error
+            ? error.message
+            : 'Unable to queue M2 restart'
+        )
+      } finally {
+        setMav2AdminAction('')
+      }
+    }
+
+  const queueMav2QuickRefresh =
+    async (
+      assetId: number,
+      deviceId: string
+    ) => {
+      const token =
+        localStorage.getItem(
+          'maverick_token'
+        )
+
+      if (!token) {
+        return
+      }
+
+      setMav2QuickRefresh({
+        assetId,
+        deviceId,
+        receivedAt:
+          telemetry?.receivedAt ??
+          null
+      })
+
+      try {
+        const res =
+          await fetch(
+            `${API_BASE}/api/admin/mav2/refresh`,
+            {
+              method: 'POST',
+              headers: {
+                'Content-Type':
+                  'application/json',
+                Authorization:
+                  `Bearer ${token}`
+              },
+              body: JSON.stringify({
+                assetIds: [
+                  assetId
+                ],
+                all: false
+              })
+            }
+          )
+
+        const data =
+          await res.json()
+
+        if (!res.ok || !data.ok) {
+          throw new Error(
+            data.message ||
+            'Unable to queue refresh'
+          )
+        }
+
+        await loadTelemetry()
+      } catch (error) {
+        setMav2QuickRefresh(null)
+        console.error(
+          'MAV2 quick refresh failed:',
+          error
+        )
+      }
+    }
+
   const uploadMav2Firmware =
     async () => {
       const token =
@@ -11786,12 +11984,52 @@ function App() {
                             ◈
                           </div>
 
-                          <div>
-                            <strong>
+                          <div className="asset-head-content">
+                            <div className="asset-title-row">
+                              <strong>
+                                {
+                                  selectedAssetName
+                                }
+                              </strong>
+
                               {
-                                selectedAssetName
+                                isMav2Admin &&
+                                trackingSourceCode(
+                                  selectedAsset
+                                ) === 'MAV2' &&
+                                selectedAsset?.id && (
+                                  <button
+                                    type="button"
+                                    className={
+                                      `asset-quick-refresh ${
+                                        mav2QuickRefresh?.assetId ===
+                                          selectedAsset.id
+                                          ? 'refreshing'
+                                          : ''
+                                      }`
+                                    }
+                                    title="Request fresh temperature and GPS from this M2"
+                                    aria-label={
+                                      `Refresh ${
+                                        selectedAssetName
+                                      } now`
+                                    }
+                                    disabled={
+                                      mav2QuickRefresh?.assetId ===
+                                      selectedAsset.id
+                                    }
+                                    onClick={() =>
+                                      void queueMav2QuickRefresh(
+                                        selectedAsset.id,
+                                        telemetry.deviceId
+                                      )
+                                    }
+                                  >
+                                    ↻
+                                  </button>
+                                )
                               }
-                            </strong>
+                            </div>
 
                             {
                               selectedAssetName !==
@@ -17528,6 +17766,31 @@ function App() {
 
                             <button
                               type="button"
+                              className="mav2-control-action restart"
+                              disabled={
+                                mav2SelectedAssetIds.length === 0 ||
+                                mav2AdminAction === 'restart'
+                              }
+                              onClick={() =>
+                                void queueMav2Restart(
+                                  mav2SelectedAssetIds
+                                )
+                              }
+                            >
+                              <span className="icon">⟳</span>
+                              <span>
+                                <strong>
+                                  Restart M2
+                                </strong>
+                                <small>
+                                  Reboot the selected M2 and reconnect automatically.
+                                </small>
+                              </span>
+                              <b>›</b>
+                            </button>
+
+                            <button
+                              type="button"
                               className="mav2-control-action reporting"
                               disabled={
                                 mav2AdminSelectedAssets.length !== 1
@@ -17657,10 +17920,13 @@ function App() {
                                             command.type ===
                                               'REFRESH_NOW'
                                               ? 'Refresh Temp + GPS'
-                                              : `Deploy Firmware ${
-                                                  command.firmware?.version ||
-                                                  ''
-                                                }`
+                                              : command.type ===
+                                                  'RESTART_M2'
+                                                ? 'Restart M2'
+                                                : `Deploy Firmware ${
+                                                    command.firmware?.version ||
+                                                    ''
+                                                  }`
                                           }
                                         </strong>
                                         <small>
@@ -18099,6 +18365,22 @@ function App() {
                             </button>
 
                             <button
+                              className="mav2-dark-button secondary"
+                              type="button"
+                              onClick={() =>
+                                void queueMav2Restart(
+                                  mav2SelectedAssetIds
+                                )
+                              }
+                              disabled={
+                                mav2SelectedAssetIds.length === 0 ||
+                                mav2AdminAction === 'restart'
+                              }
+                            >
+                              Restart Selected
+                            </button>
+
+                            <button
                               className="mav2-dark-button primary"
                               type="button"
                               onClick={() =>
@@ -18147,10 +18429,13 @@ function App() {
                                           command.type ===
                                             'REFRESH_NOW'
                                             ? 'Refresh Temp + GPS'
-                                            : `Firmware ${
-                                                command.firmware?.version ||
-                                                ''
-                                              }`
+                                            : command.type ===
+                                                'RESTART_M2'
+                                              ? 'Restart M2'
+                                              : `Firmware ${
+                                                  command.firmware?.version ||
+                                                  ''
+                                                }`
                                         }
                                       </strong>
                                       <small>

@@ -1797,7 +1797,7 @@ export function registerMav2RemoteControl(
       return res.json({
         ok: true,
         command,
-        controlPollSec: 300
+        controlPollSec: 60
       })
     }
   )

@@ -270,6 +270,7 @@ private final class MavtrackLocationEngine: NSObject, CLLocationManagerDelegate 
       "queued": readQueue().count,
       "lastLatitude": defaults.object(forKey: storage("latitude")) ?? NSNull(),
       "lastLongitude": defaults.object(forKey: storage("longitude")) ?? NSNull(),
+      "lastAccuracy": defaults.object(forKey: storage("accuracy")) ?? NSNull(),
       "lastSpeedKph": defaults.object(forKey: storage("speedKph")) ?? NSNull(),
       "backgroundActivitySession": defaults.bool(forKey: storage("backgroundActivitySession")),
       "significantChanges": defaults.bool(forKey: storage("significantChanges")),
@@ -301,6 +302,7 @@ private final class MavtrackLocationEngine: NSObject, CLLocationManagerDelegate 
     set(dateString(latest.timestamp), "lastFix")
     set(latest.coordinate.latitude, "latitude")
     set(latest.coordinate.longitude, "longitude")
+    set(latest.horizontalAccuracy, "accuracy")
     let speed = latest.speed >= 0 ? latest.speed * 3.6 : -1
     if speed >= 0 { set(speed, "speedKph") }
     let lastQueuedTime = defaults.double(forKey: storage("lastQueuedTime"))

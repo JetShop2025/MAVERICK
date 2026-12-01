@@ -873,7 +873,7 @@ export default function App() {
             setGps({
               latitude: diag.lastLatitude,
               longitude: diag.lastLongitude,
-              accuracy: null,
+              accuracy: diag.lastAccuracy,
               speedMps: diag.lastSpeedKph == null ? null : diag.lastSpeedKph / 3.6,
               heading: null,
               timestamp: diag.lastFix ? new Date(diag.lastFix).getTime() : Date.now(),

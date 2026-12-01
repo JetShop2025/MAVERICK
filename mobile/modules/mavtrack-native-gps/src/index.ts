@@ -16,6 +16,7 @@ export type NativeGpsDiagnostics = {
   queued: number;
   lastLatitude: number | null;
   lastLongitude: number | null;
+  lastAccuracy: number | null;
   lastSpeedKph: number | null;
   backgroundActivitySession?: boolean;
   significantChanges?: boolean;

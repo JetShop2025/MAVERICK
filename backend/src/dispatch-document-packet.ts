@@ -28,6 +28,7 @@ export function registerDispatchDocumentPacket(
         const dispatch = await prisma.dispatch.findFirst({
           where: { id: dispatchId, companyId },
           include: {
+            company: { select: { id: true, name: true } },
             asset: { select: { id: true, deviceId: true, name: true } },
             driver: {
               select: { id: true, name: true, email: true, driverProfile: true }
@@ -55,7 +56,7 @@ export function registerDispatchDocumentPacket(
         if (!dispatch) {
           return res.status(404).json({ ok: false, message: 'Dispatch not found' })
         }
-        return res.json({ ok: true, dispatch })
+        return res.json({ ok: true, generatedAt: new Date().toISOString(), dispatch })
       } catch (error) {
         console.error('Get dispatch document packet error:', error)
         return res.status(500).json({

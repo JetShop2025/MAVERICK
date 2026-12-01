@@ -37,6 +37,7 @@ export function registerDispatchDocumentPacket(
               select: {
                 id: true, originalName: true, mimeType: true, sizeBytes: true,
                 category: true, dataBase64: true, isSignature: true,
+                uploadedByRole: true, uploadedByName: true,
                 signedBy: true, signedAt: true, description: true, createdAt: true
               },
               orderBy: [{ createdAt: 'desc' }, { id: 'desc' }]

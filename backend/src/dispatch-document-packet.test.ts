@@ -57,6 +57,8 @@ test('document packet HTTP route preserves signatures and company access', async
       const query = calls.at(-1)
       assert.deepEqual(query.where, { id: 41, companyId: 7 })
       assert.equal(query.include.documents.select.dataBase64, true)
+      assert.equal(query.include.documents.select.uploadedByName, true)
+      assert.equal(query.include.documents.select.uploadedByRole, true)
       assert.equal(query.include.signatureRequests.select.token, undefined)
       assert.equal(query.include.signatureRequests.take, 1)
       assert.deepEqual(query.include.signatureRequests.orderBy, [{ createdAt: 'desc' }, { id: 'desc' }])

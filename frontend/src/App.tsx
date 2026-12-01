@@ -20,6 +20,8 @@ import {
   useRef,
   useState
 } from 'react'
+import { getDocument, GlobalWorkerOptions } from 'pdfjs-dist'
+import pdfWorker from 'pdfjs-dist/build/pdf.worker.min.mjs?url'
 
 import './App.css'
 import "./owner-authorization.css"
@@ -28,6 +30,8 @@ import mavtrackLogo from './assets/mavtrack-logo.svg'
 import mavtrackTruckHero from './assets/mavtrack-truck-hero.png'
 import Login from './Login'
 import MapBaseLayers from './MapBaseLayers'
+
+GlobalWorkerOptions.workerSrc = pdfWorker
 
 type ViewName =
   | 'map'
@@ -2465,9 +2469,12 @@ function LoadDocumentPacketPage({
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [printing, setPrinting] = useState(false)
+  const [pdfRendering, setPdfRendering] = useState(false)
+  const [pdfPagesByDocument, setPdfPagesByDocument] = useState<Record<number, string[]>>({})
+  const [pdfRenderErrors, setPdfRenderErrors] = useState<Record<number, string>>({})
 
   async function printPacket() {
-    if (printing) return
+    if (printing || pdfRendering) return
     setPrinting(true)
     try {
       await document.fonts.ready
@@ -2524,6 +2531,80 @@ function LoadDocumentPacketPage({
     void loadPacket()
   }, [loadPacket])
 
+  useEffect(() => {
+    const packetDocuments = Array.isArray(data?.dispatch?.documents)
+      ? data.dispatch.documents
+      : []
+    const pdfDocuments = packetDocuments.filter(
+      (document: any) =>
+        !document.isSignature &&
+        Boolean(document.dataBase64) &&
+        String(document.mimeType || '').toLowerCase().includes('application/pdf')
+    )
+
+    let cancelled = false
+
+    if (pdfDocuments.length === 0) {
+      setPdfPagesByDocument({})
+      setPdfRenderErrors({})
+      setPdfRendering(false)
+      return () => {
+        cancelled = true
+      }
+    }
+
+    setPdfRendering(true)
+    setPdfRenderErrors({})
+
+    void (async () => {
+      const nextPages: Record<number, string[]> = {}
+      const nextErrors: Record<number, string> = {}
+
+      for (const packetDocument of pdfDocuments) {
+        try {
+          const binary = window.atob(packetDocument.dataBase64)
+          const bytes = new Uint8Array(binary.length)
+          for (let index = 0; index < binary.length; index += 1) {
+            bytes[index] = binary.charCodeAt(index)
+          }
+
+          const pdf = await getDocument({ data: bytes }).promise
+          const renderedPages: string[] = []
+
+          for (let pageNumber = 1; pageNumber <= pdf.numPages; pageNumber += 1) {
+            const page = await pdf.getPage(pageNumber)
+            const viewport = page.getViewport({ scale: 1.65 })
+            const canvas = window.document.createElement('canvas')
+            const context = canvas.getContext('2d')
+            if (!context) {
+              throw new Error('Canvas unavailable')
+            }
+            canvas.width = Math.ceil(viewport.width)
+            canvas.height = Math.ceil(viewport.height)
+            await page.render({ canvas, canvasContext: context, viewport }).promise
+            renderedPages.push(canvas.toDataURL('image/jpeg', 0.94))
+          }
+
+          nextPages[packetDocument.id] = renderedPages
+          pdf.cleanup()
+        } catch (renderError) {
+          console.error('Unable to render packet PDF:', renderError)
+          nextErrors[packetDocument.id] = 'PDF preview unavailable. Open the original document from Documents & Signatures.'
+        }
+      }
+
+      if (!cancelled) {
+        setPdfPagesByDocument(nextPages)
+        setPdfRenderErrors(nextErrors)
+        setPdfRendering(false)
+      }
+    })()
+
+    return () => {
+      cancelled = true
+    }
+  }, [data])
+
   const fmt = (value?: string | null) => {
     if (!value) return '—'
     const date = new Date(value)
@@ -2569,6 +2650,15 @@ function LoadDocumentPacketPage({
   const supportingDocuments = documents.filter(
     (document: any) => !document.isSignature
   )
+  const attachmentPageStart = new Map<number, number>()
+  let nextAttachmentPage = 3
+  supportingDocuments.forEach((document: any) => {
+    attachmentPageStart.set(document.id, nextAttachmentPage)
+    const isPdf = String(document.mimeType || '').toLowerCase().includes('application/pdf')
+    const renderedPdfPages = isPdf ? pdfPagesByDocument[document.id]?.length || 0 : 0
+    nextAttachmentPage += isPdf ? Math.max(renderedPdfPages, 1) : 1
+  })
+  const auditPageNumber = nextAttachmentPage
   const driver = dispatch.driver || null
   const profile = driver?.driverProfile || null
   const driverName =
@@ -2600,10 +2690,10 @@ function LoadDocumentPacketPage({
         <button
           type="button"
           className="packet-primary-button"
-          disabled={printing}
+          disabled={printing || pdfRendering}
           onClick={() => void printPacket()}
         >
-          {printing ? 'Preparing PDF...' : 'Download / Save PDF'}
+          {pdfRendering ? 'Preparing documents...' : printing ? 'Preparing PDF...' : 'Download / Save PDF'}
         </button>
       </div>
 
@@ -2780,49 +2870,100 @@ function LoadDocumentPacketPage({
           </footer>
         </section>
 
-        {supportingDocuments.map((document: any, index: number) => (
-          <section className="packet-page attachment-page" key={document.id}>
-            <header className="packet-letterhead compact">
-              <div className="packet-brand-lockup">
-                <img src={mavtrackLogo} alt="MAVTRACK" />
-                <div><strong>MAVTRACK</strong><span>Supporting Load Document</span></div>
-              </div>
-              <div className="packet-header-meta">
-                <span>LOAD NUMBER</span><strong>{dispatch.loadNumber}</strong>
-              </div>
-            </header>
+        {supportingDocuments.map((document: any) => {
+          const pageStart = attachmentPageStart.get(document.id) || 3
+          const mimeType = String(document.mimeType || '').toLowerCase()
+          const isPdf = mimeType.includes('application/pdf')
+          const renderedPdfPages = pdfPagesByDocument[document.id] || []
 
-            <div className="packet-title-row attachment-title-row">
-              <div>
-                <span>PAGE {index + 3}</span>
-                <h1>{document.category === 'PHOTO' ? 'BOL / POD / Load Photo' : 'Supporting Document'}</h1>
-                <p>{document.originalName}</p>
-              </div>
-            </div>
+          if (isPdf && renderedPdfPages.length > 0) {
+            return (
+              <Fragment key={document.id}>
+                {renderedPdfPages.map((pageImage, pdfPageIndex) => (
+                  <section className="packet-page attachment-page pdf-attachment-page" key={`${document.id}-${pdfPageIndex}`}>
+                    <header className="packet-letterhead compact">
+                      <div className="packet-brand-lockup">
+                        <img src={mavtrackLogo} alt="MAVTRACK" />
+                        <div><strong>MAVTRACK</strong><span>Supporting Load Document</span></div>
+                      </div>
+                      <div className="packet-header-meta">
+                        <span>LOAD NUMBER</span><strong>{dispatch.loadNumber}</strong>
+                      </div>
+                    </header>
 
-            {document.dataBase64 && String(document.mimeType).startsWith('image/') ? (
-              <div className="packet-attachment-image-wrap">
-                <img src={documentDataUri(document)} alt={document.originalName} />
-              </div>
-            ) : (
-              <div className="packet-attachment-cover">
-                <strong>{document.originalName}</strong>
-                <span>{document.mimeType}</span>
-                <p>This file is attached to the MAVTRACK load record. Open the original document from Documents & Signatures for its complete contents.</p>
-              </div>
-            )}
+                    <div className="packet-title-row attachment-title-row">
+                      <div>
+                        <span>PAGE {pageStart + pdfPageIndex}</span>
+                        <h1>Supporting Document</h1>
+                        <p>{document.originalName} · PDF page {pdfPageIndex + 1} of {renderedPdfPages.length}</p>
+                      </div>
+                    </div>
 
-            <div className="packet-attachment-meta">
-              <div><span>Uploaded By</span><strong>{value(document.uploadedByName || document.uploadedByRole)}</strong></div>
-              <div><span>Uploaded At</span><strong>{fmt(document.createdAt)}</strong></div>
-            </div>
+                    <div className="packet-attachment-image-wrap packet-pdf-page-wrap">
+                      <img src={pageImage} alt={`${document.originalName} page ${pdfPageIndex + 1}`} />
+                    </div>
 
-            <footer className="packet-page-footer">
-              <span>MAVTRACK · Supporting Documents</span>
-              <span>Page {index + 3}</span>
-            </footer>
-          </section>
-        ))}
+                    <div className="packet-attachment-meta">
+                      <div><span>Uploaded By</span><strong>{value(document.uploadedByName || document.uploadedByRole)}</strong></div>
+                      <div><span>Uploaded At</span><strong>{fmt(document.createdAt)}</strong></div>
+                    </div>
+
+                    <footer className="packet-page-footer">
+                      <span>MAVTRACK · Supporting Documents</span>
+                      <span>Page {pageStart + pdfPageIndex}</span>
+                    </footer>
+                  </section>
+                ))}
+              </Fragment>
+            )
+          }
+
+          return (
+            <section className="packet-page attachment-page" key={document.id}>
+              <header className="packet-letterhead compact">
+                <div className="packet-brand-lockup">
+                  <img src={mavtrackLogo} alt="MAVTRACK" />
+                  <div><strong>MAVTRACK</strong><span>Supporting Load Document</span></div>
+                </div>
+                <div className="packet-header-meta">
+                  <span>LOAD NUMBER</span><strong>{dispatch.loadNumber}</strong>
+                </div>
+              </header>
+
+              <div className="packet-title-row attachment-title-row">
+                <div>
+                  <span>PAGE {pageStart}</span>
+                  <h1>{document.category === 'PHOTO' ? 'BOL / POD / Load Photo' : 'Supporting Document'}</h1>
+                  <p>{document.originalName}</p>
+                </div>
+              </div>
+
+              {document.dataBase64 && mimeType.startsWith('image/') ? (
+                <div className="packet-attachment-image-wrap">
+                  <img src={documentDataUri(document)} alt={document.originalName} />
+                </div>
+              ) : (
+                <div className="packet-attachment-cover">
+                  <strong>{document.originalName}</strong>
+                  <span>{document.mimeType}</span>
+                  <p>{isPdf && pdfRenderErrors[document.id]
+                    ? pdfRenderErrors[document.id]
+                    : 'This file is attached to the MAVTRACK load record. Open the original document from Documents & Signatures for its complete contents.'}</p>
+                </div>
+              )}
+
+              <div className="packet-attachment-meta">
+                <div><span>Uploaded By</span><strong>{value(document.uploadedByName || document.uploadedByRole)}</strong></div>
+                <div><span>Uploaded At</span><strong>{fmt(document.createdAt)}</strong></div>
+              </div>
+
+              <footer className="packet-page-footer">
+                <span>MAVTRACK · Supporting Documents</span>
+                <span>Page {pageStart}</span>
+              </footer>
+            </section>
+          )
+        })}
 
         <section className="packet-page audit-page">
           <header className="packet-letterhead compact">
@@ -2872,7 +3013,7 @@ function LoadDocumentPacketPage({
 
           <footer className="packet-page-footer">
             <span>MAVTRACK · Document Audit Summary</span>
-            <span>Final Page</span>
+            <span>Page {auditPageNumber} · Final</span>
           </footer>
         </section>
       </main>

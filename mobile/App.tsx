@@ -3011,9 +3011,11 @@ function HomeScreen({
               ◫ {statusLabel(activeLoad.status)}
             </Text>
             <Text style={styles.updatedText}>
-              {serverStatus === "CONNECTED"
-                ? "Live"
-                : "Waiting for GPS"}
+              {tracking
+                ? gps?.accuracy != null
+                  ? "GPS Active"
+                  : "Acquiring GPS"
+                : "GPS Off"}
             </Text>
           </View>
         </Pressable>

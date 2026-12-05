@@ -12122,7 +12122,14 @@ function App() {
                               `asset-status-icon ${movementStatus}`
                             }
                           >
-                            ◈
+                            {isSelectedTrailer ? (
+                              <svg className="asset-head-trailer-icon" viewBox="0 0 24 24" aria-hidden="true">
+                                <rect x="3.5" y="7" width="14" height="8" rx="1.5" />
+                                <path d="M17.5 10h2l1.5 2v3h-3.5" />
+                                <circle cx="7" cy="17" r="1.5" />
+                                <circle cx="17" cy="17" r="1.5" />
+                              </svg>
+                            ) : '◈'}
                           </div>
 
                           <div className="asset-head-content">
@@ -12200,16 +12207,18 @@ function App() {
                             </div>
 
 
-                            <div className={`movement-state ${movementStatus}`}>
-                              <span className="movement-dot" />
-                              {movementLabel}
-                              {movementStatus === 'moving' && (
-                                <>
-                                  <span>•</span>
-                                  {speedMph.toFixed(1)} mph
-                                </>
-                              )}
-                            </div>
+                            {!isSelectedTrailer && (
+                              <div className={`movement-state ${movementStatus}`}>
+                                <span className="movement-dot" />
+                                {movementLabel}
+                                {movementStatus === 'moving' && (
+                                  <>
+                                    <span>•</span>
+                                    {speedMph.toFixed(1)} mph
+                                  </>
+                                )}
+                              </div>
+                            )}
                           </div>
 
                         </div>
@@ -12271,7 +12280,99 @@ function App() {
 
                         <div className="panel-divider" />
 
-                        <dl className="asset-details">
+                        {isSelectedTrailer && (
+                          <div className="asset-compact-overview">
+                            <div className="asset-compact-metrics">
+                              <div className="asset-compact-metric temperature">
+                                <span className="asset-compact-metric-icon">
+                                  <svg viewBox="0 0 24 24" aria-hidden="true">
+                                    <path d="M9 4a3 3 0 0 1 6 0v8.2a5 5 0 1 1-6 0V4Z" />
+                                    <path d="M12 8v7" />
+                                  </svg>
+                                </span>
+                                <span className="asset-compact-metric-copy">
+                                  <small>Temperature</small>
+                                  <strong>{temperatureF}°F</strong>
+                                </span>
+                              </div>
+
+                              <div className="asset-compact-metric battery">
+                                <span className="asset-compact-metric-icon">
+                                  <svg viewBox="0 0 24 24" aria-hidden="true">
+                                    <rect x="3" y="7" width="16" height="10" rx="2" />
+                                    <path d="M21 10v4" />
+                                  </svg>
+                                </span>
+                                <span className="asset-compact-metric-copy">
+                                  <small>Battery</small>
+                                  <strong>{batteryPercent != null ? `${batteryPercent}%` : '—'}</strong>
+                                </span>
+                              </div>
+
+                              <div className="asset-compact-metric power">
+                                <span className="asset-compact-metric-icon">
+                                  <svg viewBox="0 0 24 24" aria-hidden="true">
+                                    <path d="M13 2 5 14h6l-1 8 9-13h-6V2Z" />
+                                  </svg>
+                                </span>
+                                <span className="asset-compact-metric-copy">
+                                  <small>Power Status</small>
+                                  <strong>{reeferPowerLabel}</strong>
+                                </span>
+                              </div>
+
+                              <div className={`asset-compact-metric movement ${movementStatus}`}>
+                                <span className="asset-compact-metric-icon">
+                                  <svg viewBox="0 0 24 24" aria-hidden="true">
+                                    <path d="m21 3-7.7 18-2.1-8.2L3 10.7 21 3Z" />
+                                  </svg>
+                                </span>
+                                <span className="asset-compact-metric-copy">
+                                  <small>Movement</small>
+                                  <strong>{movementLabel}</strong>
+                                </span>
+                              </div>
+                            </div>
+
+                            <div className="asset-compact-meta">
+                              <div>
+                                <span className="asset-compact-meta-icon">
+                                  <svg viewBox="0 0 24 24" aria-hidden="true">
+                                    <path d="M20 13 11 22l-9-9V4h9l9 9Z" />
+                                    <circle cx="7.5" cy="8.5" r="1.2" />
+                                  </svg>
+                                </span>
+                                <span>Asset Type</span>
+                                <strong><span className={`asset-type-badge ${selectedAssetType.toLowerCase()}`}>{selectedAssetType}</span></strong>
+                              </div>
+
+                              <div>
+                                <span className="asset-compact-meta-icon">
+                                  <svg viewBox="0 0 24 24" aria-hidden="true">
+                                    <path d="M6 18a9 9 0 0 1 12-12" />
+                                    <path d="M9 15a5 5 0 0 1 6-6" />
+                                    <path d="M12 12h.01" />
+                                  </svg>
+                                </span>
+                                <span>Tracking Source</span>
+                                <strong>{trackingSourceCode(selectedAsset) === 'DIGITAL_MATTER' ? 'Digital Matter' : 'MAV2'}</strong>
+                              </div>
+
+                              <div>
+                                <span className="asset-compact-meta-icon">
+                                  <svg viewBox="0 0 24 24" aria-hidden="true">
+                                    <circle cx="12" cy="12" r="9" />
+                                    <path d="M12 7v5l3 2" />
+                                  </svg>
+                                </span>
+                                <span>Last Ping</span>
+                                <strong>{formatDateTime(telemetry.receivedAt)}</strong>
+                              </div>
+                            </div>
+                          </div>
+                        )}
+
+                        <dl className={`asset-details ${isSelectedTrailer ? 'asset-details-hidden-compact' : ''}`}>
 
                           <div>
                             <dt>

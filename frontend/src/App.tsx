@@ -17499,23 +17499,9 @@ function App() {
                     Device Commands
                   </button>
 
-                  <div className="mav2-admin-subnav-footer">
-                    <span>
-                      {mav2AdminOnlineCount} online
-                    </span>
-                    <span>
-                      {mav2AdminOtaCount} OTA ready
-                    </span>
-                  </div>
                 </aside>
 
                 <div className="mav2-admin-main">
-                  <div className="mav2-admin-breadcrumb">
-                    <span>Admin</span>
-                    <span>›</span>
-                    <strong>MAV2 Fleet Control</strong>
-                  </div>
-
                   <div className="mav2-admin-hero">
                     <div className="mav2-admin-hero-title">
                       <div className="mav2-admin-device-icon">
@@ -17533,92 +17519,22 @@ function App() {
                     </div>
 
                     <div className="mav2-admin-hero-actions">
-                      <div className="mav2-admin-info-callout">
-                        <span>ⓘ</span>
-                        Reporting settings are centrally managed under <strong>Admin</strong>.
-                      </div>
-
                       <button
-                        className="mav2-dark-button secondary"
+                        className="mav2-dark-button secondary mav2-refresh-stable"
                         type="button"
                         onClick={() =>
                           void loadMav2AdminControl()
                         }
                         disabled={mav2AdminLoading}
+                        aria-busy={mav2AdminLoading}
                       >
-                        {
-                          mav2AdminLoading
-                            ? 'Refreshing...'
-                            : 'Refresh Status'
-                        }
+                        <span className={mav2AdminLoading ? 'mav2-refresh-icon spinning' : 'mav2-refresh-icon'}>
+                          ↻
+                        </span>
+                        <span>Refresh</span>
                       </button>
                     </div>
                   </div>
-
-                  <nav
-                    className="mav2-admin-tabs"
-                    aria-label="MAV2 administration"
-                  >
-                    <button
-                      type="button"
-                      className={
-                        mav2AdminSection === 'overview'
-                          ? 'active'
-                          : ''
-                      }
-                      onClick={() =>
-                        setMav2AdminSection('overview')
-                      }
-                    >
-                      <span>▦</span>
-                      <strong>Overview</strong>
-                    </button>
-
-                    <button
-                      type="button"
-                      className={
-                        mav2AdminSection === 'reporting'
-                          ? 'active'
-                          : ''
-                      }
-                      onClick={() =>
-                        setMav2AdminSection('reporting')
-                      }
-                    >
-                      <span>▥</span>
-                      <strong>Reporting</strong>
-                    </button>
-
-                    <button
-                      type="button"
-                      className={
-                        mav2AdminSection === 'firmware'
-                          ? 'active'
-                          : ''
-                      }
-                      onClick={() =>
-                        setMav2AdminSection('firmware')
-                      }
-                    >
-                      <span>⇧</span>
-                      <strong>OTA</strong>
-                    </button>
-
-                    <button
-                      type="button"
-                      className={
-                        mav2AdminSection === 'commands'
-                          ? 'active'
-                          : ''
-                      }
-                      onClick={() =>
-                        setMav2AdminSection('commands')
-                      }
-                    >
-                      <span>›_</span>
-                      <strong>Commands</strong>
-                    </button>
-                  </nav>
 
                   {
                     mav2AdminError && (
@@ -18042,167 +17958,8 @@ function App() {
                               <b>›</b>
                             </button>
 
-                            <button
-                              type="button"
-                              className="mav2-control-action reporting"
-                              disabled={
-                                mav2AdminSelectedAssets.length !== 1
-                              }
-                              onClick={() => {
-                                if (
-                                  mav2AdminPrimaryAsset
-                                ) {
-                                  openMav2Reporting(
-                                    mav2AdminPrimaryAsset
-                                  )
-                                }
-                              }}
-                            >
-                              <span className="icon">▤</span>
-                              <span>
-                                <strong>
-                                  Reporting Configuration
-                                </strong>
-                                <small>
-                                  Edit Moving, Parked, and movement-check intervals.
-                                </small>
-                              </span>
-                              <b>›</b>
-                            </button>
-
-                            <button
-                              type="button"
-                              className="mav2-control-action ota"
-                              onClick={() =>
-                                setMav2AdminSection(
-                                  'firmware'
-                                )
-                              }
-                            >
-                              <span className="icon">⇧</span>
-                              <span>
-                                <strong>
-                                  Deploy Firmware
-                                </strong>
-                                <small>
-                                  Push an OTA build to selected M2 devices.
-                                </small>
-                              </span>
-                              <b>›</b>
-                            </button>
-
-                            <button
-                              type="button"
-                              className="mav2-control-action commands"
-                              onClick={() =>
-                                setMav2AdminSection(
-                                  'commands'
-                                )
-                              }
-                            >
-                              <span className="icon">›_</span>
-                              <span>
-                                <strong>
-                                  Device Commands
-                                </strong>
-                                <small>
-                                  Review delivery, install, and completion status.
-                                </small>
-                              </span>
-                              <b>›</b>
-                            </button>
                           </div>
 
-                          <div className="mav2-recent-activity">
-                            <div className="mav2-recent-head">
-                              <div>
-                                <h3>
-                                  Recent Command Activity
-                                </h3>
-                                <small>
-                                  Latest commands sent to MAV2 devices.
-                                </small>
-                              </div>
-
-                              <button
-                                type="button"
-                                onClick={() =>
-                                  setMav2AdminSection(
-                                    'commands'
-                                  )
-                                }
-                              >
-                                View All
-                              </button>
-                            </div>
-
-                            {
-                              (
-                                mav2AdminData.commands ||
-                                []
-                              )
-                                .slice(0, 5)
-                                .map(
-                                  (command: any) => (
-                                    <div
-                                      className="mav2-activity-row"
-                                      key={command.id}
-                                    >
-                                      <span
-                                        className={
-                                          `activity-dot ${String(
-                                            command.status ||
-                                            ''
-                                          ).toLowerCase()}`
-                                        }
-                                      >
-                                        {
-                                          command.status ===
-                                            'COMPLETED'
-                                            ? '✓'
-                                            : command.status ===
-                                                'FAILED'
-                                              ? '!'
-                                              : '•'
-                                        }
-                                      </span>
-
-                                      <div>
-                                        <strong>
-                                          {
-                                            command.type ===
-                                              'REFRESH_NOW'
-                                              ? 'Refresh Temp + GPS'
-                                              : command.type ===
-                                                  'RESTART_M2'
-                                                ? 'Restart M2'
-                                                : `Deploy Firmware ${
-                                                    command.firmware?.version ||
-                                                    ''
-                                                  }`
-                                          }
-                                        </strong>
-                                        <small>
-                                          {
-                                            command.asset?.name ||
-                                            command.asset?.deviceId ||
-                                            'M2 device'
-                                          }
-                                        </small>
-                                      </div>
-
-                                      <time>
-                                        {
-                                          formatDateTime(
-                                            command.createdAt
-                                          )
-                                        }
-                                      </time>
-                                    </div>
-                                  )
-                                )
-                            }
-                          </div>
                         </aside>
                       </div>
                     )

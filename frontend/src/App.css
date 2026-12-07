@@ -14738,3 +14738,31 @@ button:disabled {
     margin-top: 0;
   }
 }
+
+/* MAV2 admin cleanup */
+.mav2-refresh-stable {
+  min-width: 112px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+
+.mav2-refresh-icon {
+  display: inline-block;
+  width: 16px;
+  text-align: center;
+}
+
+.mav2-refresh-icon.spinning {
+  animation: mav2-refresh-spin 0.8s linear infinite;
+}
+
+@keyframes mav2-refresh-spin {
+  to { transform: rotate(360deg); }
+}
+
+.mav2-admin-hero-actions {
+  min-width: 112px;
+}
+

@@ -1,0 +1,4 @@
+ALTER TABLE "Asset"
+ADD COLUMN "speedLimitMph" DOUBLE PRECISION,
+ADD COLUMN "speedAlertsEnabled" BOOLEAN NOT NULL DEFAULT false,
+ADD COLUMN "speedAlertEmails" TEXT;

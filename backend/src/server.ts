@@ -720,6 +720,113 @@ async function processTemperatureAlertTransition({
   })
 }
 
+async function processSpeedAlertTransition({
+  asset,
+  previousSpeedKph,
+  currentSpeedKph
+}: {
+  asset: {
+    id: number
+    companyId: number
+    deviceId: string
+    name: string
+    speedLimitMph: number | null
+    speedAlertsEnabled: boolean
+    speedAlertEmails: string | null
+  }
+  previousSpeedKph: number | null
+  currentSpeedKph: number
+}) {
+  if (
+    !asset.speedAlertsEnabled ||
+    asset.speedLimitMph == null
+  ) {
+    return
+  }
+
+  const limitMph =
+    Number(asset.speedLimitMph)
+
+  if (
+    !Number.isFinite(limitMph) ||
+    limitMph <= 0
+  ) {
+    return
+  }
+
+  const currentMph =
+    Math.max(0, currentSpeedKph) *
+    0.621371
+
+  const previousMph =
+    previousSpeedKph == null
+      ? null
+      : Math.max(
+          0,
+          previousSpeedKph
+        ) * 0.621371
+
+  const isOver =
+    currentMph > limitMph
+
+  const wasOver =
+    previousMph != null &&
+    previousMph > limitMph
+
+  if (!isOver || wasOver) {
+    return
+  }
+
+  const title =
+    'Speed Limit Alert'
+
+  const message =
+    `${asset.name} exceeded the configured speed limit of ${limitMph.toFixed(0)} mph. Current speed: ${currentMph.toFixed(1)} mph.`
+
+  const recipients =
+    uniqueEmails([
+      asset.speedAlertEmails,
+      DEFAULT_NOTIFICATION_EMAIL
+    ])
+
+  const emailResult =
+    await sendMaverickEmail({
+      to: recipients,
+      subject:
+        `MAVTRACK: Speed Alert — ${asset.name}`,
+      html: `
+        <div style="font-family:Arial,sans-serif;max-width:640px;margin:auto;color:#0f172a">
+          <h2>${escapeHtml(title)}</h2>
+          <p>${escapeHtml(message)}</p>
+          <table style="border-collapse:collapse;width:100%;margin:18px 0">
+            <tr><td style="padding:8px;border-bottom:1px solid #e2e8f0">Asset</td><td style="padding:8px;border-bottom:1px solid #e2e8f0"><strong>${escapeHtml(asset.name)}</strong></td></tr>
+            <tr><td style="padding:8px;border-bottom:1px solid #e2e8f0">Device</td><td style="padding:8px;border-bottom:1px solid #e2e8f0">${escapeHtml(asset.deviceId)}</td></tr>
+            <tr><td style="padding:8px;border-bottom:1px solid #e2e8f0">Current speed</td><td style="padding:8px;border-bottom:1px solid #e2e8f0">${currentMph.toFixed(1)} mph</td></tr>
+            <tr><td style="padding:8px;border-bottom:1px solid #e2e8f0">Speed limit</td><td style="padding:8px;border-bottom:1px solid #e2e8f0">${limitMph.toFixed(0)} mph</td></tr>
+          </table>
+          <p style="color:#64748b;font-size:12px">MAVTRACK Fleet Monitoring</p>
+        </div>
+      `
+    })
+
+  await createNotificationEvent({
+    companyId:
+      asset.companyId,
+    assetId:
+      asset.id,
+    type:
+      'SPEED_LIMIT_ALERT',
+    severity:
+      'critical',
+    title,
+    message,
+    recipients:
+      emailResult.recipients,
+    emailSent:
+      emailResult.ok
+  })
+}
+
 // =====================================================
 // USUARIO AUTENTICADO
 // =====================================================
@@ -3294,6 +3401,9 @@ app.get(
             temperatureMaxC: true,
             temperatureAlertsEnabled: true,
             temperatureAlertEmail: true,
+            speedLimitMph: true,
+            speedAlertsEnabled: true,
+            speedAlertEmails: true,
             mav2LocationMovingSec: true,
             mav2TemperatureMovingSec: true,
             mav2LocationParkedOnSec: true,
@@ -3787,6 +3897,9 @@ app.patch(
         temperatureMaxC?: number | null
         temperatureAlertsEnabled?: boolean
         temperatureAlertEmail?: string | null
+        speedLimitMph?: number | null
+        speedAlertsEnabled?: boolean
+        speedAlertEmails?: string | null
         mav2LocationMovingSec?: number
         mav2TemperatureMovingSec?: number
         mav2LocationParkedOnSec?: number
@@ -3971,6 +4084,123 @@ app.patch(
       }
 
       // ---------------------------------
+      // SPEED LIMIT + ALERTS
+      // ---------------------------------
+
+      if (
+        req.body?.speedLimitMph !==
+        undefined
+      ) {
+        const value =
+          req.body.speedLimitMph
+
+        if (
+          value === null ||
+          value === ''
+        ) {
+          data.speedLimitMph = null
+        } else {
+          const parsed =
+            Number(value)
+
+          if (
+            !Number.isFinite(parsed) ||
+            parsed <= 0 ||
+            parsed > 150
+          ) {
+            return res.status(400).json({
+              ok: false,
+              message:
+                'Speed limit must be between 1 and 150 mph'
+            })
+          }
+
+          data.speedLimitMph = parsed
+        }
+      }
+
+      if (
+        req.body?.speedAlertsEnabled !==
+        undefined
+      ) {
+        if (
+          typeof req.body
+            .speedAlertsEnabled !==
+          'boolean'
+        ) {
+          return res.status(400).json({
+            ok: false,
+            message:
+              'Invalid speed alert setting'
+          })
+        }
+
+        data.speedAlertsEnabled =
+          req.body.speedAlertsEnabled
+      }
+
+      if (
+        req.body?.speedAlertEmails !==
+        undefined
+      ) {
+        const value =
+          req.body.speedAlertEmails
+
+        if (
+          value === null ||
+          (
+            typeof value === 'string' &&
+            value.trim() === ''
+          )
+        ) {
+          data.speedAlertEmails = null
+        } else if (
+          typeof value === 'string'
+        ) {
+          const recipients =
+            uniqueEmails([value])
+
+          if (
+            recipients.length === 0
+          ) {
+            return res.status(400).json({
+              ok: false,
+              message:
+                'Enter at least one valid speed alert email'
+            })
+          }
+
+          data.speedAlertEmails =
+            recipients.join(', ')
+        } else {
+          return res.status(400).json({
+            ok: false,
+            message:
+              'Invalid speed alert email list'
+          })
+        }
+      }
+
+      const finalSpeedLimit =
+        data.speedLimitMph !== undefined
+          ? data.speedLimitMph
+          : asset.speedLimitMph
+
+      if (
+        data.speedAlertsEnabled === true &&
+        (
+          finalSpeedLimit === null ||
+          finalSpeedLimit === undefined
+        )
+      ) {
+        return res.status(400).json({
+          ok: false,
+          message:
+            'Set a speed limit before enabling speed alerts'
+        })
+      }
+
+      // ---------------------------------
       // MAV2 REPORTING POLICY
       // ---------------------------------
 
@@ -4149,6 +4379,9 @@ app.patch(
             temperatureMaxC: true,
             temperatureAlertsEnabled: true,
             temperatureAlertEmail: true,
+            speedLimitMph: true,
+            speedAlertsEnabled: true,
+            speedAlertEmails: true,
             mav2LocationMovingSec: true,
             mav2TemperatureMovingSec: true,
             mav2LocationParkedOnSec: true,
@@ -9368,29 +9601,55 @@ app.post(
         }
       }
 
-      const previousLiveTelemetry =
+      const [
+        previousTemperatureTelemetry,
+        previousSpeedTelemetry
+      ] =
         (
           asset &&
           !safeIsBackfill
         )
-          ? await prisma.telemetry.findFirst({
-              where: {
-                assetId:
-                  asset.id,
-                isBackfill:
-                  false,
-                temperature: { not: null }
-              },
-              orderBy: {
-                receivedAt:
-                  'desc'
-              },
-              select: {
-                temperature:
-                  true
-              }
-            })
-          : null
+          ? await Promise.all([
+              prisma.telemetry.findFirst({
+                where: {
+                  assetId:
+                    asset.id,
+                  isBackfill:
+                    false,
+                  temperature: {
+                    not: null
+                  }
+                },
+                orderBy: {
+                  receivedAt:
+                    'desc'
+                },
+                select: {
+                  temperature:
+                    true
+                }
+              }),
+              prisma.telemetry.findFirst({
+                where: {
+                  assetId:
+                    asset.id,
+                  isBackfill:
+                    false,
+                  speedKph: {
+                    not: null
+                  }
+                },
+                orderBy: {
+                  receivedAt:
+                    'desc'
+                },
+                select: {
+                  speedKph:
+                    true
+                }
+              })
+            ])
+          : [null, null]
 
       await prisma.telemetry.create({
   data: {
@@ -9449,10 +9708,25 @@ app.post(
         await processTemperatureAlertTransition({
           asset,
           previousTemperatureC:
-            previousLiveTelemetry
+            previousTemperatureTelemetry
               ?.temperature ?? null,
           currentTemperatureC:
             safeTemperature
+        })
+      }
+
+      if (
+        asset &&
+        !safeIsBackfill &&
+        safeSpeedKph !== null
+      ) {
+        await processSpeedAlertTransition({
+          asset,
+          previousSpeedKph:
+            previousSpeedTelemetry
+              ?.speedKph ?? null,
+          currentSpeedKph:
+            safeSpeedKph
         })
       }
 

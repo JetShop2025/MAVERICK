@@ -115,6 +115,10 @@ model Asset {
   temperatureAlertsEnabled Boolean @default(false)
   temperatureAlertEmail    String?
 
+  speedLimitMph       Float?
+  speedAlertsEnabled  Boolean @default(false)
+  speedAlertEmails    String?
+
   // MAV2 reporting policy. Values are seconds and can be changed from MAVTRACK.
   mav2LocationMovingSec       Int @default(60)
   mav2TemperatureMovingSec    Int @default(60)

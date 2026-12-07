@@ -276,6 +276,7 @@ type HistoryRange =
   | 'today'
   | 'yesterday'
   | '7days'
+  | '30days'
   | 'custom'
 
 type HistoryTrip = {
@@ -1123,11 +1124,28 @@ function HistoryRouteController({
   points: [number, number][]
 }) {
   const map = useMap()
+  const lastFitSignatureRef = useRef('')
 
   useEffect(() => {
     if (points.length === 0) {
       return
     }
+
+    const first = points[0]
+    const last = points[points.length - 1]
+    const signature = [
+      points.length,
+      first?.[0]?.toFixed(5),
+      first?.[1]?.toFixed(5),
+      last?.[0]?.toFixed(5),
+      last?.[1]?.toFixed(5)
+    ].join('|')
+
+    if (lastFitSignatureRef.current === signature) {
+      return
+    }
+
+    lastFitSignatureRef.current = signature
 
     const timer = window.setTimeout(() => {
       map.invalidateSize({ animate: false })
@@ -1141,7 +1159,8 @@ function HistoryRouteController({
         L.latLngBounds(points),
         {
           padding: [38, 38],
-          maxZoom: 16
+          maxZoom: 16,
+          animate: false
         }
       )
     }, 120)
@@ -3505,6 +3524,26 @@ function App() {
   })
 
   const [
+    historyCalendarMonth,
+    setHistoryCalendarMonth
+  ] = useState(() => {
+    const now = new Date()
+    return `${now.getFullYear()}-${String(
+      now.getMonth() + 1
+    ).padStart(2, '0')}`
+  })
+
+  const [
+    historyActivityDays,
+    setHistoryActivityDays
+  ] = useState<Record<string, number>>({})
+
+  const [
+    historyCalendarLoading,
+    setHistoryCalendarLoading
+  ] = useState(false)
+
+  const [
     selectedHistoryTripId,
     setSelectedHistoryTripId
   ] = useState<number | 'all'>('all')
@@ -3684,6 +3723,31 @@ function App() {
   const [
     temperatureLimitsError,
     setTemperatureLimitsError
+  ] = useState('')
+
+  const [
+    speedLimitMph,
+    setSpeedLimitMph
+  ] = useState('')
+
+  const [
+    speedAlertsEnabled,
+    setSpeedAlertsEnabled
+  ] = useState(false)
+
+  const [
+    speedAlertEmails,
+    setSpeedAlertEmails
+  ] = useState('')
+
+  const [
+    speedAlertSaving,
+    setSpeedAlertSaving
+  ] = useState(false)
+
+  const [
+    speedAlertError,
+    setSpeedAlertError
   ] = useState('')
 
   const [
@@ -9269,6 +9333,144 @@ function App() {
       }
     }
 
+  const handleSaveSpeedAlert =
+    async () => {
+      const token =
+        localStorage.getItem(
+          'maverick_token'
+        )
+
+      if (!selectedAsset?.id) {
+        setSpeedAlertError(
+          'Asset information is not loaded yet.'
+        )
+        return
+      }
+
+      if (!token) {
+        setSpeedAlertError(
+          'Your session has expired.'
+        )
+        return
+      }
+
+      const cleanLimit =
+        speedLimitMph.trim()
+
+      const limit =
+        cleanLimit === ''
+          ? null
+          : Number(cleanLimit)
+
+      if (
+        limit !== null &&
+        (
+          !Number.isFinite(limit) ||
+          limit <= 0 ||
+          limit > 150
+        )
+      ) {
+        setSpeedAlertError(
+          'Speed limit must be between 1 and 150 mph.'
+        )
+        return
+      }
+
+      if (
+        speedAlertsEnabled &&
+        limit === null
+      ) {
+        setSpeedAlertError(
+          'Set a speed limit before enabling alerts.'
+        )
+        return
+      }
+
+      const recipients =
+        speedAlertEmails
+          .split(/[;,]/)
+          .map((item) =>
+            item.trim()
+          )
+          .filter(Boolean)
+
+      if (
+        speedAlertsEnabled &&
+        recipients.some(
+          (email) =>
+            !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(
+              email
+            )
+        )
+      ) {
+        setSpeedAlertError(
+          'Enter valid email addresses separated by commas.'
+        )
+        return
+      }
+
+      setSpeedAlertSaving(true)
+      setSpeedAlertError('')
+
+      try {
+        const res =
+          await fetch(
+            `${API_BASE}/api/assets/${selectedAsset.id}`,
+            {
+              method: 'PATCH',
+              headers: {
+                'Content-Type':
+                  'application/json',
+                Authorization:
+                  `Bearer ${token}`
+              },
+              body: JSON.stringify({
+                speedLimitMph:
+                  limit,
+                speedAlertsEnabled,
+                speedAlertEmails:
+                  recipients.length
+                    ? recipients.join(', ')
+                    : null
+              })
+            }
+          )
+
+        const data =
+          await res.json()
+
+        if (res.status === 401) {
+          handleLogout()
+          return
+        }
+
+        if (!res.ok || !data.ok) {
+          setSpeedAlertError(
+            data.message ||
+            'Unable to save speed alert settings.'
+          )
+          return
+        }
+
+        setAssets(
+          (currentAssets) =>
+            currentAssets.map(
+              (asset) =>
+                asset.id ===
+                  data.asset.id
+                  ? data.asset
+                  : asset
+            )
+        )
+      } catch {
+        setSpeedAlertError(
+          'Unable to connect to MAVTRACK.'
+        )
+      } finally {
+        setSpeedAlertSaving(false)
+      }
+    }
+
   const handleClearTemperatureLimits =
     async () => {
       const token =
@@ -9363,6 +9565,9 @@ function App() {
       start.setHours(0, 0, 0, 0)
       end.setDate(end.getDate() - 1)
       end.setHours(23, 59, 59, 999)
+    } else if (range === '30days') {
+      start.setDate(start.getDate() - 29)
+      start.setHours(0, 0, 0, 0)
     } else if (range === 'custom') {
       const [year, month, day] =
         customDate
@@ -9531,16 +9736,197 @@ function App() {
     ]
   )
 
+  const loadHistoryActivityMonth = async (
+    monthKey = historyCalendarMonth
+  ) => {
+    const token =
+      localStorage.getItem(
+        'maverick_token'
+      )
+
+    const deviceId =
+      selectedDeviceId ||
+      telemetry?.deviceId
+
+    if (!token || !deviceId) {
+      return
+    }
+
+    const [year, month] =
+      monthKey.split('-').map(Number)
+
+    if (!year || !month) {
+      return
+    }
+
+    const monthStart =
+      new Date(
+        year,
+        month - 1,
+        1,
+        0,
+        0,
+        0,
+        0
+      )
+
+    const nextMonth =
+      new Date(
+        year,
+        month,
+        1,
+        0,
+        0,
+        0,
+        0
+      )
+
+    const monthEnd =
+      new Date(
+        nextMonth.getTime() - 1
+      )
+
+    setHistoryCalendarLoading(true)
+
+    try {
+      const params =
+        new URLSearchParams({
+          deviceId,
+          from:
+            monthStart.toISOString(),
+          to:
+            monthEnd.toISOString()
+        })
+
+      const res =
+        await fetch(
+          `${API_BASE}/api/telemetry/history?${params.toString()}`,
+          {
+            headers: {
+              Authorization:
+                `Bearer ${token}`
+            }
+          }
+        )
+
+      const data =
+        await res.json()
+
+      if (res.status === 401) {
+        handleLogout()
+        return
+      }
+
+      if (!res.ok || !data.ok) {
+        setHistoryActivityDays({})
+        return
+      }
+
+      const counts:
+        Record<string, number> = {}
+
+      ;(data.points || []).forEach(
+        (point: any) => {
+          const date =
+            new Date(
+              String(
+                point.timestamp
+              )
+            )
+
+          if (
+            Number.isNaN(
+              date.getTime()
+            )
+          ) {
+            return
+          }
+
+          const key =
+            `${date.getFullYear()}-${String(
+              date.getMonth() + 1
+            ).padStart(2, '0')}-${String(
+              date.getDate()
+            ).padStart(2, '0')}`
+
+          if (
+            key.startsWith(
+              monthKey
+            )
+          ) {
+            counts[key] =
+              (counts[key] || 0) + 1
+          }
+        }
+      )
+
+      setHistoryActivityDays(
+        counts
+      )
+
+      const activeDates =
+        Object.keys(counts).sort()
+
+      if (
+        activeDates.length > 0 &&
+        !counts[
+          historyCustomDate
+        ]
+      ) {
+        const latestDate =
+          activeDates[
+            activeDates.length - 1
+          ]
+
+        setHistoryCustomDate(
+          latestDate
+        )
+
+        void loadHistory(
+          'custom',
+          latestDate
+        )
+      }
+    } catch {
+      setHistoryActivityDays({})
+    } finally {
+      setHistoryCalendarLoading(
+        false
+      )
+    }
+  }
+
   const openTripHistory = () => {
     setHistoryOpen(true)
     loadHistory(
       historyRange,
       historyCustomDate
     )
+
+    if (
+      historyRange === 'custom'
+    ) {
+      const monthKey =
+        historyCustomDate.slice(
+          0,
+          7
+        )
+
+      setHistoryCalendarMonth(
+        monthKey
+      )
+
+      void loadHistoryActivityMonth(
+        monthKey
+      )
+    }
   }
 
   const generateReport =
-    async () => {
+    async (
+      rangeOverride?: HistoryRange,
+      customDateOverride?: string
+    ) => {
       const token =
         localStorage.getItem(
           'maverick_token'
@@ -9565,12 +9951,20 @@ function App() {
         return
       }
 
+      const effectiveRange =
+        rangeOverride ??
+        reportRange
+
+      const effectiveCustomDate =
+        customDateOverride ??
+        reportCustomDate
+
       const {
         from,
         to
       } = getHistoryWindow(
-        reportRange,
-        reportCustomDate
+        effectiveRange,
+        effectiveCustomDate
       )
 
       setReportLoading(true)
@@ -9703,18 +10097,236 @@ function App() {
     }, 500)
   }
 
+  const exportReportCsv = () => {
+    if (reportPoints.length === 0) {
+      setReportError(
+        'Generate the report before exporting it.'
+      )
+      return
+    }
+
+    const rows = [
+      [
+        'Date / Time',
+        'Temperature F',
+        'Speed mph',
+        'Movement',
+        'Latitude',
+        'Longitude'
+      ],
+      ...reportPoints.map((point) => [
+        new Date(point.timestamp).toLocaleString(),
+        celsiusToFahrenheit(
+          Number(point.temperature)
+        ).toFixed(2),
+        point.speedKph != null
+          ? (
+              Number(point.speedKph) *
+              0.621371
+            ).toFixed(1)
+          : '',
+        point.movementStatus || '',
+        point.latitude != null
+          ? Number(point.latitude).toFixed(6)
+          : '',
+        point.longitude != null
+          ? Number(point.longitude).toFixed(6)
+          : ''
+      ])
+    ]
+
+    const csv = rows
+      .map((row) =>
+        row
+          .map((value) =>
+            `"${String(value).replace(/"/g, '""')}"`
+          )
+          .join(',')
+      )
+      .join('\n')
+
+    const blob =
+      new Blob(
+        [csv],
+        {
+          type:
+            'text/csv;charset=utf-8'
+        }
+      )
+
+    const url =
+      URL.createObjectURL(blob)
+
+    const anchor =
+      document.createElement('a')
+
+    const safeAssetName =
+      (
+        selectedAsset?.name ||
+        selectedDeviceId ||
+        'MAVTRACK'
+      ).replace(
+        /[^a-zA-Z0-9-_]+/g,
+        '-'
+      )
+
+    anchor.href = url
+    anchor.download =
+      `MAVTRACK-${safeAssetName}-Telemetry.csv`
+    document.body.appendChild(anchor)
+    anchor.click()
+    anchor.remove()
+    URL.revokeObjectURL(url)
+  }
+
   const handleHistoryRangeChange = (
     range: HistoryRange
   ) => {
     setHistoryRange(range)
 
-    if (range !== 'custom') {
-      loadHistory(
-        range,
+    if (range === 'custom') {
+      const monthKey =
+        historyCustomDate.slice(
+          0,
+          7
+        )
+
+      setHistoryCalendarMonth(
+        monthKey
+      )
+
+      void loadHistoryActivityMonth(
+        monthKey
+      )
+
+      return
+    }
+
+    loadHistory(
+      range,
+      historyCustomDate
+    )
+  }
+
+  const stepHistoryCalendarMonth = (
+    offset: number
+  ) => {
+    const [year, month] =
+      historyCalendarMonth
+        .split('-')
+        .map(Number)
+
+    const next =
+      new Date(
+        year,
+        month - 1 + offset,
+        1
+      )
+
+    const nextKey =
+      `${next.getFullYear()}-${String(
+        next.getMonth() + 1
+      ).padStart(2, '0')}`
+
+    setHistoryCalendarMonth(
+      nextKey
+    )
+
+    void loadHistoryActivityMonth(
+      nextKey
+    )
+  }
+
+  const [
+    historyCalendarYear,
+    historyCalendarMonthNumber
+  ] = historyCalendarMonth
+    .split('-')
+    .map(Number)
+
+  const historyCalendarFirstDay =
+    new Date(
+      historyCalendarYear,
+      historyCalendarMonthNumber - 1,
+      1
+    ).getDay()
+
+  const historyCalendarDaysInMonth =
+    new Date(
+      historyCalendarYear,
+      historyCalendarMonthNumber,
+      0
+    ).getDate()
+
+  const historyCalendarCells =
+    Array.from(
+      {
+        length:
+          historyCalendarFirstDay +
+          historyCalendarDaysInMonth
+      },
+      (_, index) => {
+        if (
+          index <
+          historyCalendarFirstDay
+        ) {
+          return null
+        }
+
+        const day =
+          index -
+          historyCalendarFirstDay +
+          1
+
+        const key =
+          `${historyCalendarMonth}-${String(
+            day
+          ).padStart(2, '0')}`
+
+        return {
+          day,
+          key,
+          count:
+            historyActivityDays[
+              key
+            ] || 0
+        }
+      }
+    )
+
+  const historyCalendarMonthLabel =
+    new Date(
+      historyCalendarYear,
+      historyCalendarMonthNumber - 1,
+      1
+    ).toLocaleDateString(
+      undefined,
+      {
+        month: 'long',
+        year: 'numeric'
+      }
+    )
+
+  const openTemperatureReportFromHistory =
+    () => {
+      setReportRange(
+        historyRange
+      )
+
+      setReportCustomDate(
+        historyRange === 'custom'
+          ? historyCustomDate
+          : ''
+      )
+
+      setHistoryOpen(false)
+      setActiveView('reports')
+
+      void generateReport(
+        historyRange,
         historyCustomDate
       )
     }
-  }
 
   const historyGpsPoints =
     historyPoints.filter(
@@ -11608,11 +12220,7 @@ function App() {
                                   trackingSourceCode(asset)
                                 )
                           }
-                          opacity={
-                            item?.hasCurrentGps
-                              ? 1
-                              : 0.62
-                          }
+                          opacity={1}
                           eventHandlers={{
                             click: () => {
                               setSelectedDeviceId(
@@ -12321,6 +12929,20 @@ function App() {
                                 </span>
                               </div>
 
+                              <div className="asset-compact-metric speed">
+                                <span className="asset-compact-metric-icon">
+                                  <svg viewBox="0 0 24 24" aria-hidden="true">
+                                    <path d="M5 16a7 7 0 1 1 14 0" />
+                                    <path d="m12 13 4-4" />
+                                    <path d="M4 16h16" />
+                                  </svg>
+                                </span>
+                                <span className="asset-compact-metric-copy">
+                                  <small>Speed</small>
+                                  <strong>{speedMph.toFixed(1)} mph</strong>
+                                </span>
+                              </div>
+
                               <div className={`asset-compact-metric movement ${movementStatus}`}>
                                 <span className="asset-compact-metric-icon">
                                   <svg viewBox="0 0 24 24" aria-hidden="true">
@@ -12863,11 +13485,24 @@ function App() {
                         <div className="asset-action-stack">
                           <button
                             className="view-details-button"
-                            onClick={() =>
-                              setDetailsOpen(
-                                true
+                            onClick={() => {
+                              setSpeedAlertError('')
+                              setSpeedLimitMph(
+                                selectedAsset?.speedLimitMph != null
+                                  ? String(selectedAsset.speedLimitMph)
+                                  : ''
                               )
-                            }
+                              setSpeedAlertsEnabled(
+                                Boolean(
+                                  selectedAsset?.speedAlertsEnabled
+                                )
+                              )
+                              setSpeedAlertEmails(
+                                selectedAsset?.speedAlertEmails ||
+                                ''
+                              )
+                              setDetailsOpen(true)
+                            }}
                             type="button"
                           >
                             View Details
@@ -16902,18 +17537,29 @@ function App() {
                   </p>
                 </div>
 
-                <button
-                  className="primary-action"
-                  onClick={
-                    exportReportPdf
-                  }
-                  type="button"
-                  disabled={
-                    reportPoints.length === 0
-                  }
-                >
-                  Export PDF
-                </button>
+                <div className="report-export-actions">
+                  <button
+                    className="secondary-action"
+                    onClick={exportReportCsv}
+                    type="button"
+                    disabled={
+                      reportPoints.length === 0
+                    }
+                  >
+                    Export CSV
+                  </button>
+
+                  <button
+                    className="primary-action"
+                    onClick={exportReportPdf}
+                    type="button"
+                    disabled={
+                      reportPoints.length === 0
+                    }
+                  >
+                    Export PDF
+                  </button>
+                </div>
               </div>
 
               <div className="report-builder page-card">
@@ -16970,6 +17616,9 @@ function App() {
                       <option value="7days">
                         Last 7 days
                       </option>
+                      <option value="30days">
+                        Last 30 days
+                      </option>
                       <option value="custom">
                         Custom date
                       </option>
@@ -17002,8 +17651,8 @@ function App() {
 
                   <button
                     className="primary-action"
-                    onClick={
-                      generateReport
+                    onClick={() =>
+                      void generateReport()
                     }
                     type="button"
                     disabled={
@@ -19001,6 +19650,98 @@ function App() {
                 </div>
               </dl>
 
+              <section className="speed-alert-settings">
+                <div className="speed-alert-settings-head">
+                  <div>
+                    <span className="page-kicker">
+                      Speed Monitoring
+                    </span>
+                    <h3>Speed Limit Alerts</h3>
+                  </div>
+                  <label className="speed-alert-toggle">
+                    <span>Enable alerts</span>
+                    <input
+                      type="checkbox"
+                      checked={speedAlertsEnabled}
+                      onChange={(event) =>
+                        setSpeedAlertsEnabled(
+                          event.target.checked
+                        )
+                      }
+                      disabled={speedAlertSaving}
+                    />
+                  </label>
+                </div>
+
+                <div className="speed-alert-grid">
+                  <label>
+                    <span>Speed limit (mph)</span>
+                    <input
+                      type="number"
+                      min="1"
+                      max="150"
+                      step="1"
+                      value={speedLimitMph}
+                      onChange={(event) =>
+                        setSpeedLimitMph(
+                          event.target.value
+                        )
+                      }
+                      placeholder="65"
+                      disabled={speedAlertSaving}
+                    />
+                  </label>
+
+                  <label>
+                    <span>Alert recipients</span>
+                    <input
+                      type="text"
+                      value={speedAlertEmails}
+                      onChange={(event) =>
+                        setSpeedAlertEmails(
+                          event.target.value
+                        )
+                      }
+                      placeholder="dispatch@company.com, safety@company.com"
+                      disabled={speedAlertSaving}
+                    />
+                  </label>
+                </div>
+
+                <p className="speed-alert-help">
+                  MAVTRACK sends an email and creates a notification when this asset crosses above the configured limit. Separate multiple emails with commas.
+                </p>
+
+                {speedAlertError && (
+                  <div className="form-error">
+                    {speedAlertError}
+                  </div>
+                )}
+
+                <div className="speed-alert-actions">
+                  <span>
+                    Current limit:{' '}
+                    <strong>
+                      {selectedAsset?.speedLimitMph != null
+                        ? `${Number(selectedAsset.speedLimitMph).toFixed(0)} mph`
+                        : 'Not configured'}
+                    </strong>
+                  </span>
+                  <button
+                    type="button"
+                    className="secondary-action"
+                    onClick={() =>
+                      void handleSaveSpeedAlert()
+                    }
+                    disabled={speedAlertSaving}
+                  >
+                    {speedAlertSaving
+                      ? 'Saving…'
+                      : 'Save Speed Alert'}
+                  </button>
+                </div>
+              </section>
+
               <div className="modal-actions">
                 <button
                   className="secondary-action"
@@ -19656,7 +20397,8 @@ function App() {
               }
 
               {
-                historyPoints.length > 0 && (
+                !historyLoading &&
+                !historyError && (
                   <>
                     <div className="history-controls-panel">
                       <div className="history-control-group history-trip-group">
@@ -19727,26 +20469,94 @@ function App() {
                             <option value="today">Today</option>
                             <option value="yesterday">Yesterday</option>
                             <option value="7days">Last 7 days</option>
+                            <option value="30days">Last 30 days</option>
                             <option value="custom">Custom date</option>
                           </select>
-                          {historyRange === 'custom' && (
-                            <input
-                              className="history-date-input"
-                              aria-label="History date"
-                              type="date"
-                              value={historyCustomDate}
-                              onChange={(event) => setHistoryCustomDate(event.target.value)}
-                            />
-                          )}
+
                           <button
                             className="secondary-action history-refresh-button"
                             onClick={() => loadHistory(historyRange, historyCustomDate)}
                             type="button"
                             disabled={historyLoading}
                           >
-                            {historyLoading ? 'Loading...' : historyRange === 'custom' ? 'Load Date' : 'Refresh'}
+                            {historyLoading ? 'Loading...' : 'Refresh'}
+                          </button>
+
+                          <button
+                            className="secondary-action history-report-button"
+                            onClick={openTemperatureReportFromHistory}
+                            type="button"
+                            disabled={historyLoading}
+                          >
+                            Temperature Report
                           </button>
                         </div>
+
+                        {historyRange === 'custom' && (
+                          <div className="history-activity-calendar">
+                            <div className="history-calendar-header">
+                              <button
+                                type="button"
+                                onClick={() => stepHistoryCalendarMonth(-1)}
+                                aria-label="Previous month"
+                              >
+                                ‹
+                              </button>
+                              <strong>{historyCalendarMonthLabel}</strong>
+                              <button
+                                type="button"
+                                onClick={() => stepHistoryCalendarMonth(1)}
+                                aria-label="Next month"
+                              >
+                                ›
+                              </button>
+                            </div>
+
+                            <div className="history-calendar-weekdays">
+                              {['Sun','Mon','Tue','Wed','Thu','Fri','Sat'].map((day) => (
+                                <span key={day}>{day}</span>
+                              ))}
+                            </div>
+
+                            <div className="history-calendar-grid">
+                              {historyCalendarCells.map((cell, index) =>
+                                cell ? (
+                                  <button
+                                    key={cell.key}
+                                    type="button"
+                                    className={[
+                                      'history-calendar-day',
+                                      cell.count > 0 ? 'has-activity' : '',
+                                      cell.key === historyCustomDate ? 'selected' : ''
+                                    ].filter(Boolean).join(' ')}
+                                    disabled={cell.count === 0 || historyCalendarLoading}
+                                    title={
+                                      cell.count > 0
+                                        ? `${cell.count} telemetry records`
+                                        : 'No activity'
+                                    }
+                                    onClick={() => {
+                                      setHistoryCustomDate(cell.key)
+                                      void loadHistory('custom', cell.key)
+                                    }}
+                                  >
+                                    <span>{cell.day}</span>
+                                    {cell.count > 0 && <i aria-hidden="true" />}
+                                  </button>
+                                ) : (
+                                  <span
+                                    key={`empty-${index}`}
+                                    className="history-calendar-empty"
+                                  />
+                                )
+                              )}
+                            </div>
+
+                            <small className="history-calendar-hint">
+                              Blue dots indicate days with recorded activity. Days without activity are disabled.
+                            </small>
+                          </div>
+                        )}
                       </div>
                     </div>
 
@@ -20108,8 +20918,8 @@ function App() {
                                           cy={point.y}
                                           r={
                                             outOfRange || significantTemperatureChangeIds.has(point.id)
-                                              ? 4.5
-                                              : 3
+                                              ? 6.5
+                                              : 4
                                           }
                                         >
                                           <title>

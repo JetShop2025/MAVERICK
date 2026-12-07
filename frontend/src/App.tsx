@@ -9767,8 +9767,23 @@ function App() {
       start.setDate(start.getDate() - 29)
       start.setHours(0, 0, 0, 0)
     } else if (range === 'custom') {
+      const parsed =
+        /^\d{4}-\d{2}-\d{2}$/.test(
+          customDate
+        )
+          ? customDate
+          : [
+              end.getFullYear(),
+              String(
+                end.getMonth() + 1
+              ).padStart(2, '0'),
+              String(
+                end.getDate()
+              ).padStart(2, '0')
+            ].join('-')
+
       const [year, month, day] =
-        customDate
+        parsed
           .split('-')
           .map(Number)
 
@@ -11086,9 +11101,20 @@ function App() {
         historyTemperaturesF.length
       : null
 
-  const temperatureChartWidth = 820
-  const temperatureChartHeight = 250
-  const temperatureChartPadding = 38
+  const historyLatestTemperatureF =
+    displayedTemperaturePoints.length > 0
+      ? celsiusToFahrenheit(
+          Number(
+            displayedTemperaturePoints[
+              displayedTemperaturePoints.length - 1
+            ].temperature
+          )
+        )
+      : null
+
+  const temperatureChartWidth = 900
+  const temperatureChartHeight = 420
+  const temperatureChartPadding = 52
 
   const temperatureChartStartMs =
     displayedTemperaturePoints.length > 0
@@ -17798,12 +17824,32 @@ function App() {
                       value={
                         reportRange
                       }
-                      onChange={
-                        (event) =>
-                          setReportRange(
-                            event.target.value as HistoryRange
+                      onChange={(event) => {
+                        const nextRange =
+                          event.target.value as HistoryRange
+
+                        setReportRange(nextRange)
+                        setReportError('')
+                        setReportPoints([])
+
+                        if (
+                          nextRange === 'custom' &&
+                          !reportCustomDate
+                        ) {
+                          const now = new Date()
+                          setReportCustomDate(
+                            [
+                              now.getFullYear(),
+                              String(
+                                now.getMonth() + 1
+                              ).padStart(2, '0'),
+                              String(
+                                now.getDate()
+                              ).padStart(2, '0')
+                            ].join('-')
                           )
-                      }
+                        }
+                      }}
                     >
                       <option value="today">
                         Today
@@ -20927,6 +20973,16 @@ function App() {
                             }°F
                           </strong>
                         </div>
+                        <div className="latest">
+                          <span>Latest</span>
+                          <strong>
+                            {
+                              historyLatestTemperatureF == null
+                                ? '--'
+                                : historyLatestTemperatureF.toFixed(1)
+                            }°F
+                          </strong>
+                        </div>
                       </div>
 
                       {
@@ -21015,6 +21071,7 @@ function App() {
 
                                     const showPoint =
                                       outOfRange ||
+                                      significantTemperatureChangeIds.has(point.id) ||
                                       index === 0 ||
                                       index === temperatureChartPoints.length - 1 ||
                                       index % Math.max(
@@ -21038,8 +21095,8 @@ function App() {
                                           cy={point.y}
                                           r={
                                             outOfRange || significantTemperatureChangeIds.has(point.id)
-                                              ? 6.5
-                                              : 4
+                                              ? 8.5
+                                              : 5.5
                                           }
                                         >
                                           <title>

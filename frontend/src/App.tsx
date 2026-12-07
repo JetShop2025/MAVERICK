@@ -3751,6 +3751,16 @@ function App() {
   ] = useState('')
 
   const [
+    speedLimitOpen,
+    setSpeedLimitOpen
+  ] = useState(false)
+
+  const [
+    speedAlertEmailDraft,
+    setSpeedAlertEmailDraft
+  ] = useState('')
+
+  const [
     mav2ReportingOpen,
     setMav2ReportingOpen
   ] = useState(false)
@@ -9333,6 +9343,94 @@ function App() {
       }
     }
 
+  const speedAlertRecipientList =
+    speedAlertEmails
+      .split(/[;,]/)
+      .map((item) =>
+        item.trim()
+      )
+      .filter(Boolean)
+
+  const openSpeedLimit = () => {
+    if (!selectedAsset) {
+      return
+    }
+
+    setSpeedAlertError('')
+    setSpeedAlertEmailDraft('')
+    setSpeedLimitMph(
+      selectedAsset.speedLimitMph != null
+        ? String(
+            selectedAsset.speedLimitMph
+          )
+        : ''
+    )
+    setSpeedAlertsEnabled(
+      Boolean(
+        selectedAsset.speedAlertsEnabled
+      )
+    )
+    setSpeedAlertEmails(
+      selectedAsset.speedAlertEmails ||
+      ''
+    )
+    setSpeedLimitOpen(true)
+  }
+
+  const addSpeedAlertEmail = () => {
+    const email =
+      speedAlertEmailDraft
+        .trim()
+        .toLowerCase()
+
+    if (
+      !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(
+        email
+      )
+    ) {
+      setSpeedAlertError(
+        'Enter a valid email address.'
+      )
+      return
+    }
+
+    const existing =
+      speedAlertRecipientList.map(
+        (item) =>
+          item.toLowerCase()
+      )
+
+    if (existing.includes(email)) {
+      setSpeedAlertError(
+        'That email is already in the recipient list.'
+      )
+      return
+    }
+
+    setSpeedAlertEmails(
+      [
+        ...speedAlertRecipientList,
+        email
+      ].join(', ')
+    )
+    setSpeedAlertEmailDraft('')
+    setSpeedAlertError('')
+  }
+
+  const removeSpeedAlertEmail = (
+    email: string
+  ) => {
+    setSpeedAlertEmails(
+      speedAlertRecipientList
+        .filter(
+          (item) =>
+            item !== email
+        )
+        .join(', ')
+    )
+    setSpeedAlertError('')
+  }
+
   const handleSaveSpeedAlert =
     async () => {
       const token =
@@ -9387,15 +9485,33 @@ function App() {
       }
 
       const recipients =
-        speedAlertEmails
-          .split(/[;,]/)
-          .map((item) =>
-            item.trim()
+        Array.from(
+          new Set(
+            [
+              ...speedAlertEmails
+                .split(/[;,]/),
+              speedAlertEmailDraft
+            ]
+              .map((item) =>
+                item
+                  .trim()
+                  .toLowerCase()
+              )
+              .filter(Boolean)
           )
-          .filter(Boolean)
+        )
 
       if (
         speedAlertsEnabled &&
+        recipients.length === 0
+      ) {
+        setSpeedAlertError(
+          'Add at least one alert recipient.'
+        )
+        return
+      }
+
+      if (
         recipients.some(
           (email) =>
             !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(
@@ -9404,7 +9520,7 @@ function App() {
         )
       ) {
         setSpeedAlertError(
-          'Enter valid email addresses separated by commas.'
+          'One or more recipient emails are invalid.'
         )
         return
       }
@@ -9462,6 +9578,88 @@ function App() {
                   : asset
             )
         )
+
+        setSpeedLimitOpen(false)
+        setSpeedAlertEmailDraft('')
+      } catch {
+        setSpeedAlertError(
+          'Unable to connect to MAVTRACK.'
+        )
+      } finally {
+        setSpeedAlertSaving(false)
+      }
+    }
+
+  const handleClearSpeedLimit =
+    async () => {
+      const token =
+        localStorage.getItem(
+          'maverick_token'
+        )
+
+      if (!selectedAsset?.id || !token) {
+        setSpeedAlertError(
+          'Asset or session information is unavailable.'
+        )
+        return
+      }
+
+      setSpeedAlertSaving(true)
+      setSpeedAlertError('')
+
+      try {
+        const res =
+          await fetch(
+            `${API_BASE}/api/assets/${selectedAsset.id}`,
+            {
+              method: 'PATCH',
+              headers: {
+                'Content-Type':
+                  'application/json',
+                Authorization:
+                  `Bearer ${token}`
+              },
+              body: JSON.stringify({
+                speedLimitMph: null,
+                speedAlertsEnabled:
+                  false,
+                speedAlertEmails: null
+              })
+            }
+          )
+
+        const data =
+          await res.json()
+
+        if (res.status === 401) {
+          handleLogout()
+          return
+        }
+
+        if (!res.ok || !data.ok) {
+          setSpeedAlertError(
+            data.message ||
+            'Unable to remove speed limit settings.'
+          )
+          return
+        }
+
+        setAssets(
+          (currentAssets) =>
+            currentAssets.map(
+              (asset) =>
+                asset.id ===
+                  data.asset.id
+                  ? data.asset
+                  : asset
+            )
+        )
+
+        setSpeedLimitMph('')
+        setSpeedAlertsEnabled(false)
+        setSpeedAlertEmails('')
+        setSpeedAlertEmailDraft('')
+        setSpeedLimitOpen(false)
       } catch {
         setSpeedAlertError(
           'Unable to connect to MAVTRACK.'
@@ -19650,98 +19848,6 @@ function App() {
                 </div>
               </dl>
 
-              <section className="speed-alert-settings">
-                <div className="speed-alert-settings-head">
-                  <div>
-                    <span className="page-kicker">
-                      Speed Monitoring
-                    </span>
-                    <h3>Speed Limit Alerts</h3>
-                  </div>
-                  <label className="speed-alert-toggle">
-                    <span>Enable alerts</span>
-                    <input
-                      type="checkbox"
-                      checked={speedAlertsEnabled}
-                      onChange={(event) =>
-                        setSpeedAlertsEnabled(
-                          event.target.checked
-                        )
-                      }
-                      disabled={speedAlertSaving}
-                    />
-                  </label>
-                </div>
-
-                <div className="speed-alert-grid">
-                  <label>
-                    <span>Speed limit (mph)</span>
-                    <input
-                      type="number"
-                      min="1"
-                      max="150"
-                      step="1"
-                      value={speedLimitMph}
-                      onChange={(event) =>
-                        setSpeedLimitMph(
-                          event.target.value
-                        )
-                      }
-                      placeholder="65"
-                      disabled={speedAlertSaving}
-                    />
-                  </label>
-
-                  <label>
-                    <span>Alert recipients</span>
-                    <input
-                      type="text"
-                      value={speedAlertEmails}
-                      onChange={(event) =>
-                        setSpeedAlertEmails(
-                          event.target.value
-                        )
-                      }
-                      placeholder="dispatch@company.com, safety@company.com"
-                      disabled={speedAlertSaving}
-                    />
-                  </label>
-                </div>
-
-                <p className="speed-alert-help">
-                  MAVTRACK sends an email and creates a notification when this asset crosses above the configured limit. Separate multiple emails with commas.
-                </p>
-
-                {speedAlertError && (
-                  <div className="form-error">
-                    {speedAlertError}
-                  </div>
-                )}
-
-                <div className="speed-alert-actions">
-                  <span>
-                    Current limit:{' '}
-                    <strong>
-                      {selectedAsset?.speedLimitMph != null
-                        ? `${Number(selectedAsset.speedLimitMph).toFixed(0)} mph`
-                        : 'Not configured'}
-                    </strong>
-                  </span>
-                  <button
-                    type="button"
-                    className="secondary-action"
-                    onClick={() =>
-                      void handleSaveSpeedAlert()
-                    }
-                    disabled={speedAlertSaving}
-                  >
-                    {speedAlertSaving
-                      ? 'Saving…'
-                      : 'Save Speed Alert'}
-                  </button>
-                </div>
-              </section>
-
               <div className="modal-actions">
                 <button
                   className="secondary-action"
@@ -19767,6 +19873,20 @@ function App() {
                   }
                 >
                   Temp Limits
+                </button>
+
+                <button
+                  className="secondary-action"
+                  onClick={() => {
+                    setDetailsOpen(false)
+                    openSpeedLimit()
+                  }}
+                  type="button"
+                  disabled={
+                    !selectedAsset
+                  }
+                >
+                  Speed Limit
                 </button>
 
                 <button
@@ -21407,6 +21527,269 @@ function App() {
                     shareDispatchSaving
                       ? 'Sharing...'
                       : 'Create & Email Link'
+                  }
+                </button>
+              </div>
+            </section>
+          </div>
+        )
+      }
+
+      {
+        speedLimitOpen && (
+          <div
+            className="modal-backdrop"
+            onMouseDown={() => {
+              if (!speedAlertSaving) {
+                setSpeedLimitOpen(false)
+                setSpeedAlertError('')
+                setSpeedAlertEmailDraft('')
+              }
+            }}
+          >
+            <section
+              className="details-modal rename-modal speed-limit-modal"
+              onMouseDown={(event) =>
+                event.stopPropagation()
+              }
+            >
+              <div className="modal-header">
+                <div>
+                  <span className="page-kicker">
+                    Speed Monitoring
+                  </span>
+
+                  <h2>
+                    {selectedAssetName}
+                  </h2>
+
+                  <small className="modal-device-id">
+                    Device ID:{' '}
+                    {
+                      telemetry?.deviceId ||
+                      selectedDeviceId
+                    }
+                  </small>
+                </div>
+
+                <button
+                  className="modal-close"
+                  onClick={() => {
+                    setSpeedLimitOpen(false)
+                    setSpeedAlertError('')
+                    setSpeedAlertEmailDraft('')
+                  }}
+                  type="button"
+                  disabled={speedAlertSaving}
+                >
+                  ×
+                </button>
+              </div>
+
+              <div className="rename-form speed-limit-form">
+                <label htmlFor="speed-limit-mph">
+                  Speed limit (mph)
+                </label>
+
+                <input
+                  id="speed-limit-mph"
+                  type="number"
+                  min="1"
+                  max="150"
+                  step="1"
+                  value={speedLimitMph}
+                  onChange={(event) =>
+                    setSpeedLimitMph(
+                      event.target.value
+                    )
+                  }
+                  placeholder="Example: 65"
+                  disabled={speedAlertSaving}
+                />
+
+                <label className="toggle-row">
+                  <span>
+                    Enable speed alerts
+                  </span>
+
+                  <input
+                    type="checkbox"
+                    checked={speedAlertsEnabled}
+                    onChange={(event) =>
+                      setSpeedAlertsEnabled(
+                        event.target.checked
+                      )
+                    }
+                    disabled={speedAlertSaving}
+                  />
+
+                  <i className="toggle" />
+                </label>
+
+                <div className="speed-recipient-section">
+                  <label htmlFor="speed-alert-email">
+                    Alert recipients
+                  </label>
+
+                  <div className="speed-recipient-add-row">
+                    <input
+                      id="speed-alert-email"
+                      type="email"
+                      value={speedAlertEmailDraft}
+                      onChange={(event) =>
+                        setSpeedAlertEmailDraft(
+                          event.target.value
+                        )
+                      }
+                      onKeyDown={(event) => {
+                        if (
+                          event.key === 'Enter' &&
+                          !speedAlertSaving
+                        ) {
+                          event.preventDefault()
+                          addSpeedAlertEmail()
+                        }
+                      }}
+                      placeholder="dispatcher@company.com"
+                      disabled={speedAlertSaving}
+                    />
+
+                    <button
+                      className="secondary-action"
+                      type="button"
+                      onClick={addSpeedAlertEmail}
+                      disabled={
+                        speedAlertSaving ||
+                        !speedAlertEmailDraft.trim()
+                      }
+                    >
+                      Add email
+                    </button>
+                  </div>
+
+                  {
+                    speedAlertRecipientList.length > 0
+                      ? (
+                        <div className="speed-recipient-list">
+                          {
+                            speedAlertRecipientList.map(
+                              (email) => (
+                                <span
+                                  className="speed-recipient-chip"
+                                  key={email}
+                                >
+                                  <span>{email}</span>
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      removeSpeedAlertEmail(
+                                        email
+                                      )
+                                    }
+                                    disabled={speedAlertSaving}
+                                    aria-label={`Remove ${email}`}
+                                  >
+                                    ×
+                                  </button>
+                                </span>
+                              )
+                            )
+                          }
+                        </div>
+                      )
+                      : (
+                        <div className="speed-recipient-empty">
+                          No alert recipients added yet.
+                        </div>
+                      )
+                  }
+                </div>
+
+                <small className="speed-limit-help">
+                  Add as many recipient emails as needed. MAVTRACK sends an alert when the asset crosses above the configured speed limit. It will not send a new email on every GPS ping while the asset remains above that limit.
+                </small>
+
+                <div className="speed-limit-summary">
+                  <div>
+                    <span>Current speed</span>
+                    <strong>
+                      {speedMph.toFixed(1)} mph
+                    </strong>
+                  </div>
+
+                  <div>
+                    <span>Saved limit</span>
+                    <strong>
+                      {
+                        selectedAsset?.speedLimitMph != null
+                          ? `${Number(
+                              selectedAsset.speedLimitMph
+                            ).toFixed(0)} mph`
+                          : 'Not configured'
+                      }
+                    </strong>
+                  </div>
+
+                  <div>
+                    <span>Recipients</span>
+                    <strong>
+                      {speedAlertRecipientList.length}
+                    </strong>
+                  </div>
+                </div>
+
+                {
+                  speedAlertError && (
+                    <div className="rename-error">
+                      {speedAlertError}
+                    </div>
+                  )
+                }
+              </div>
+
+              <div className="modal-actions temperature-modal-actions">
+                <button
+                  className="danger-action"
+                  onClick={() =>
+                    void handleClearSpeedLimit()
+                  }
+                  type="button"
+                  disabled={speedAlertSaving}
+                >
+                  {
+                    speedAlertSaving
+                      ? 'Removing...'
+                      : 'Remove Limit'
+                  }
+                </button>
+
+                <span className="modal-action-spacer" />
+
+                <button
+                  className="secondary-action"
+                  onClick={() => {
+                    setSpeedLimitOpen(false)
+                    setSpeedAlertError('')
+                    setSpeedAlertEmailDraft('')
+                  }}
+                  type="button"
+                  disabled={speedAlertSaving}
+                >
+                  Cancel
+                </button>
+
+                <button
+                  className="primary-action"
+                  onClick={() =>
+                    void handleSaveSpeedAlert()
+                  }
+                  type="button"
+                  disabled={speedAlertSaving}
+                >
+                  {
+                    speedAlertSaving
+                      ? 'Saving...'
+                      : 'Save Limit'
                   }
                 </button>
               </div>
